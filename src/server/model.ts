@@ -153,6 +153,18 @@ export class Model {
   }
 
   /**
+   * Adds the klossar in `text` after the ones there now, as the next part of a model sent in
+   * parts (short lines and "." carry over from the last kloss). Validates the whole part first;
+   * on error nothing changes. Returns how many were added.
+   */
+  append(text: string, by?: string): number {
+    const inputs = parseModel(text, this.placed.at(-1));
+    if (this.placed.length + inputs.length > MAX_KLOSSAR) throw tooMany();
+    for (const k of inputs) this.drop(k, by);
+    return inputs.length;
+  }
+
+  /**
    * Makes the model show `text`, the way a file changes: when the text only adds klossar after
    * the ones there now, just those are dropped (and fall in the viewer); when it is the same,
    * nothing happens; otherwise the whole model is replaced. Validates everything first.

@@ -121,8 +121,9 @@ The tools:
 | `optimize` | Returns the model with fewer, bigger klossar that look and stand exactly the same |
 | `kloss_format` | The `.kl` format, for the agent to read before it writes a model |
 
-Every tool takes the whole model as text: your file is sent to the kloss server when you use
-them. Every call is made as you, with your e-mail address. The REST API can do more than the
+Every tool takes the model as text: your file is sent to the kloss server when you use them.
+A big file (more than 500 lines) goes in parts, which the agent sends one after another with
+`visualize` and `append`; after that, `render`, `check` and `optimize` use it by its name. Every call is made as you, with your e-mail address. The REST API can do more than the
 MCP offers (single drops, undo, shared sessions, and more), for when you want that.
 
 ## The .kl format

@@ -254,10 +254,21 @@ The risks, all visible in this class:
   source code), that is the first question to ask about any MCP server: what does it send, and
   to whom?
 - **A remote server cannot read your files.** The agent has to carry the whole model through
-  its own context to send it. The castle (2,227 lines) shows the limit: an agent may read the
-  file only in part, and then cannot send it. Real CAD models, schematics and code bases are far
-  bigger, which is why many MCP servers for them run locally (`kloss mcp`), read files
-  themselves, or take a reference to where the data already is.
+  its own context and write it out again in the tool call. A model of a few hundred lines goes in
+  one call; a big one (a 6,500-line boat is about 22,000 tokens) does not fit in one answer.
+  kloss lets agents send it in parts of at most 500 lines (`visualize` with `append` and
+  `from_line`), then use it by name for `render`, `check` and `optimize`, so it is sent once.
+  In a test, an agent sending a boat in 14 parts dropped a line at several of the cuts: retyping
+  a file through a model is not exact. `from_line` lets kloss notice a gap and ask for the right
+  part. Real CAD models, schematics and code bases are far bigger still, which is why many MCP
+  servers for them run locally, read files themselves, or take a reference to where the data
+  already is. Each of those needs more than MCP calls; sending in parts works in any harness,
+  even on a phone.
+- **The harness decides what the server may tell the model.** GitHub Copilot CLI does not put an
+  MCP server's instructions into the model's prompt unless the server is allowlisted
+  (`--allow-all-mcp-server-instructions` turns that on for all). Without them, an agent saw only
+  the tool descriptions, and did not send a big file in parts. That is a safety choice: the
+  instructions are text from someone else's server, written to steer your agent.
 - **It reaches your computer.** "Optimize castle.kl" wrote the server's answer into a file on the
   participant's disk, through the agent's own tools. Combine a remote server with local file or
   shell access and the boundary gets thin.

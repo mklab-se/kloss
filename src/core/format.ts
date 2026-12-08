@@ -144,13 +144,16 @@ export function parseLine(text: string, carry: Carry = {}): KlossInput | null {
   return validate(size, color, x, y);
 }
 
-/** Parses a whole model. Errors carry the 1-based line number. */
-export function parseModel(text: string): KlossInput[] {
+/**
+ * Parses a whole model. Errors carry the 1-based line number. `after` is the kloss before the
+ * first line, for a part that continues a model: short lines and "." carry over from it.
+ */
+export function parseModel(text: string, after?: KlossInput): KlossInput[] {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const out: KlossInput[] = [];
   lines.forEach((line, i) => {
     try {
-      const k = parseLine(line, { last: out.at(-1) });
+      const k = parseLine(line, { last: out.at(-1) ?? after });
       if (k) out.push(k);
     } catch (e) {
       if (e instanceof FormatError) throw new FormatError(`line ${i + 1}: ${e.message}`, i + 1);

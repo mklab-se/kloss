@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that built a session one kloss at a time (`create_session`, `drop_klossar`, `undo_kloss`,
   `get_model`, `replace_model`, `delete_session`) are gone from MCP; the REST API still does
   all of that. The server log names the file each call was about.
+- **Big models go in parts.** A model too big for one tool call (an agent has to write the whole
+  file into the call) is sent with `visualize` in parts of at most 500 lines (`append`, and
+  `from_line` so kloss refuses a part that leaves a gap or repeats lines). `render`, `check` and
+  `optimize` then take just the name. Works in any harness that can only make MCP calls.
 
 ### Added
 

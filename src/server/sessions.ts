@@ -16,6 +16,8 @@ export interface Session {
   viewers: number;
   /** When the last viewer left, or the session was created. */
   lastSeen: number;
+  /** For a model sent in parts: how many lines of its file have arrived so far. */
+  linesReceived?: number;
 }
 
 export interface SessionOptions {

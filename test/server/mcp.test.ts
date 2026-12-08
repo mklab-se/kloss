@@ -136,6 +136,118 @@ describe("visualize", () => {
   });
 });
 
+describe("a big model, sent in parts", () => {
+  // 1,200 klossar: a 40 x 30 floor of 1x1, written short so the parts carry over
+  const rows = Array.from({ length: 30 }, (_, y) =>
+    Array.from({ length: 40 }, (_, x) => (x === 0 && y === 0 ? "0,0|1x1|gray" : `${x},${y}`)),
+  ).flat();
+  const parts = [rows.slice(0, 500), rows.slice(500, 1000), rows.slice(1000)].map((p) =>
+    p.join("\n"),
+  );
+
+  test("visualize with append adds each part to the same view, carrying size and color over", () => {
+    const ctx = context("ada@example.com");
+    const first = tool(ctx, "visualize", { model: parts[0], name: "floor.kl" });
+    expect(first.data.klossar).toBe(500);
+    const second = tool(ctx, "visualize", {
+      model: parts[1],
+      name: "floor.kl",
+      append: true,
+      from_line: 501,
+    });
+    const third = tool(ctx, "visualize", {
+      model: parts[2],
+      name: "floor.kl",
+      append: true,
+      from_line: 1001,
+    });
+    expect(second.data.url).toBe(first.data.url);
+    expect(first.data.next_from_line).toBe(501);
+    expect(second.data).toMatchObject({ lines_received: 1000, next_from_line: 1001 });
+    expect(third.data).toMatchObject({ klossar: 1200, url: first.data.url });
+    expect(String(third.data.view)).toContain("200 klossar");
+    const code = String(first.data.url).split("/s/")[1] as string;
+    const all = ctx.sessions.get(code)?.model.klossar ?? [];
+    expect(all.every((k) => k.size === "1x1" && k.color === "gray" && k.level === 0)).toBe(true);
+  });
+
+  test("then render, check and optimize take just the name", () => {
+    const ctx = context();
+    tool(ctx, "visualize", { model: parts[0], name: "floor.kl" });
+    tool(ctx, "visualize", { model: parts[1], name: "floor.kl", append: true, from_line: 501 });
+    tool(ctx, "visualize", { model: parts[2], name: "floor.kl", append: true, from_line: 1001 });
+    const checked = tool(ctx, "check", { name: "floor.kl" });
+    expect(checked.data).toMatchObject({ ok: true, klossar: 1200, footprint: { width: 40 } });
+    const pic = call(ctx, "tools/call", {
+      name: "render",
+      arguments: { name: "floor.kl", size: 64 },
+    }).result as { content: { type: string; text?: string }[] };
+    expect(pic.content[0]?.type).toBe("image");
+    expect(pic.content[1]?.text).toContain("1200 klossar");
+    const optimized = tool(ctx, "optimize", { name: "floor.kl" });
+    expect(optimized.data.before).toBe(1200);
+    expect(Number(optimized.data.after)).toBeLessThan(100);
+    expect(String(optimized.data.model)).toContain("gray");
+  });
+
+  test("a part with a bad line adds nothing, and says which line of the part", () => {
+    const ctx = context();
+    tool(ctx, "visualize", { model: parts[0], name: "floor.kl" });
+    const bad = tool(ctx, "visualize", {
+      model: "1,40\n2,40|9x9\n",
+      name: "floor.kl",
+      append: true,
+      from_line: 501,
+    });
+    expect(bad.isError).toBe(true);
+    expect(bad.text).toContain("line 2");
+    expect(tool(ctx, "check", { name: "floor.kl" }).data.klossar).toBe(500);
+  });
+
+  test("a part that skips or repeats lines is refused, and says where to go on", () => {
+    const ctx = context();
+    tool(ctx, "visualize", { model: parts[0], name: "floor.kl" });
+    const gap = tool(ctx, "visualize", {
+      model: parts[1],
+      name: "floor.kl",
+      append: true,
+      from_line: 502,
+    });
+    expect(gap.isError).toBe(true);
+    expect(gap.text).toContain("starts at line 501");
+    const missing = tool(ctx, "visualize", { model: parts[1], name: "floor.kl", append: true });
+    expect(missing.isError).toBe(true);
+    expect(missing.text).toContain("from_line");
+    expect(tool(ctx, "check", { name: "floor.kl" }).data.klossar).toBe(500);
+    // a final newline is not a line of its own
+    const ok = tool(ctx, "visualize", {
+      model: `${parts[1]}\n`,
+      name: "floor.kl",
+      append: true,
+      from_line: 501,
+    });
+    expect(ok.isError).toBe(false);
+    const next = tool(ctx, "visualize", {
+      model: parts[2],
+      name: "floor.kl",
+      append: true,
+      from_line: 1001,
+    });
+    expect(next.data.klossar).toBe(1200);
+  });
+
+  test("append or a name alone without a visualized model says what to do", () => {
+    const ctx = context();
+    const lost = tool(ctx, "visualize", { model: "0,0|2x2|red", name: "x.kl", append: true });
+    expect(lost.isError).toBe(true);
+    expect(lost.text).toContain("without append");
+    const none = tool(ctx, "check", { name: "x.kl" });
+    expect(none.isError).toBe(true);
+    expect(none.text).toContain("visualize it first");
+    expect(tool(ctx, "render", {}).isError).toBe(true);
+  });
+});
+
 describe("render, check and optimize work on the text alone", () => {
   test("render returns the picture as an image the agent can see, and keeps nothing", () => {
     const ctx = context();
@@ -198,7 +310,7 @@ describe("render, check and optimize work on the text alone", () => {
   test("a file name instead of the model says to send the text", () => {
     const r = tool(context(), "check", { model: "castle.kl" });
     expect(r.isError).toBe(true);
-    expect(r.text).toContain("send the file's whole text");
+    expect(r.text).toContain("send the file's text");
   });
 
   test("kloss_format explains the line format", () => {
@@ -211,8 +323,14 @@ describe("guidance for the everyday requests", () => {
     call(context(), "initialize", { protocolVersion: "2025-06-18" }).result?.instructions,
   );
 
-  test("the file is the model: always send its whole text", () => {
-    expect(instructions).toContain("whole model text");
+  test("the file is the model: send its text as the file has it", () => {
+    expect(instructions).toContain("Send the model text as the file has it now");
+  });
+
+  test("big files go in parts with append, then by name", () => {
+    expect(instructions).toContain("in parts");
+    expect(instructions).toContain("append: true");
+    expect(instructions).toContain("with just its name");
   });
 
   test("visualize with the file name, and again after a change", () => {

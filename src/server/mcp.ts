@@ -11,7 +11,7 @@ import { checkModel } from "../core/check.ts";
 import { FormatError, formatModel, parseModel } from "../core/format.ts";
 import { placeAll } from "../core/landing.ts";
 import { optimize } from "../core/optimize.ts";
-import { MAX_KLOSSAR } from "../core/types.ts";
+import { MAX_KLOSSAR, type PlacedKloss } from "../core/types.ts";
 import { LimitError, UndoError } from "./model.ts";
 import { renderModel, VIEWS, type View } from "./render.ts";
 import type { SessionStore } from "./sessions.ts";
@@ -41,10 +41,13 @@ Example (a tower of three red 2x2 and a blue 2x4 next to it, the start of a wall
   .
   2,0|2x4|blue`;
 
+/** How many lines a part of a big model should have, at most. */
+const PART_LINES = 500;
+
 /** How to handle what people typically ask; kept in the server's MCP instructions. */
 const INSTRUCTIONS = `kloss is a service for models made of klossar (bricks), written as .kl text files (see
 kloss_format). The user's files are the models: you or the user edit them, and kloss shows,
-checks and improves what you send it. Always send the whole model text, as the file has it now.
+checks and improves what you send it. Send the model text as the file has it now.
 
 What people typically ask, and what to do:
 - "Visualize bridge.kl" / "Show me bridge.kl" / "Open bridge.kl": read the file and call
@@ -61,21 +64,32 @@ What people typically ask, and what to do:
 - To build or change a model: edit the .kl file itself (kloss_format explains the lines), then
   visualize it so the user sees the result.
 
+Big files (more than ${PART_LINES} lines): never try to send them in one call. Send them in parts
+of at most ${PART_LINES} lines, in order, every line exactly as the file has it (comments and
+blank lines too): the first part with visualize as usual, each next part with visualize,
+append: true and from_line (the file's line number of the part's first line), all with the same
+name. If kloss refuses a part because of a gap, send the lines it asks for. Then render, check and optimize work on
+that model with just its name (leave out model), so the file is sent only once.
+
 ${UNTRUSTED}`;
 
 const modelArg = {
   type: "string",
-  description: "The whole model as .kl text, exactly as the file has it.",
+  description: `The model as .kl text, exactly as the file has it (a file of more than ${PART_LINES} lines: one part of it, see append).`,
 };
 const nameArg = {
   type: "string",
   description:
     'Which model this is, usually its file name (like "bridge.kl"). The same name updates the same view.',
 };
-
-const labelArg = {
+const sentArg = {
   type: "string",
-  description: 'Which model this is, usually its file name (like "bridge.kl").',
+  description: `The model as .kl text, exactly as the file has it. Leave it out to use the model last visualized under name (for files of more than ${PART_LINES} lines).`,
+};
+const sentNameArg = {
+  type: "string",
+  description:
+    'Which model this is, usually its file name (like "bridge.kl"). Without model: the model visualized under this name.',
 };
 
 const TOOLS = [
@@ -93,10 +107,25 @@ const TOOLS = [
     description:
       "Shows a model live in 3D in the browser and returns the link to share. Give the file name " +
       "as name: visualizing the same name again updates the same view (same link; an open tab " +
-      "follows), and klossar added at the end of the file fall into place.",
+      "follows), and klossar added at the end of the file fall into place. A file of more than " +
+      `${PART_LINES} lines goes in parts of at most ${PART_LINES} lines, every line exactly as ` +
+      "the file has it: the first as usual, the next ones with append: true, from_line and the same name.",
     inputSchema: {
       type: "object",
-      properties: { model: modelArg, name: nameArg },
+      properties: {
+        model: modelArg,
+        name: nameArg,
+        append: {
+          type: "boolean",
+          description:
+            "This is the next part of a big model: add its lines after the parts sent before under the same name.",
+        },
+        from_line: {
+          type: "integer",
+          description:
+            "With append: the line number in the file of this part's first line (the first part starts at line 1). kloss refuses a part that leaves a gap or repeats lines.",
+        },
+      },
       required: ["model", "name"],
       additionalProperties: false,
     },
@@ -107,11 +136,13 @@ const TOOLS = [
     description:
       "Renders a model as a PNG picture, so you can see what it looks like: from an angle (iso, " +
       "the default), or straight from the top, the front (+y) or the side (+x). Good for checking " +
-      "the overall shape after a change.",
+      "the overall shape after a change. Give the model's text, or only the name of a model you " +
+      "have visualized.",
     inputSchema: {
       type: "object",
       properties: {
-        model: modelArg,
+        model: sentArg,
+        name: sentNameArg,
         view: {
           type: "string",
           enum: [...VIEWS],
@@ -119,7 +150,6 @@ const TOOLS = [
         },
         size: { type: "integer", description: "Longest side in pixels, 64 to 2048 (default 512)." },
       },
-      required: ["model"],
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true },
@@ -130,11 +160,11 @@ const TOOLS = [
     description:
       "Checks a model like a linter: whether every line is valid (and which line is not), how " +
       "many klossar it has, its footprint and height, the colors and sizes it uses, and how many " +
-      "klossar an optimize would save.",
+      "klossar an optimize would save. Give the model's text, or only the name of a model you " +
+      "have visualized.",
     inputSchema: {
       type: "object",
-      properties: { model: modelArg, name: labelArg },
-      required: ["model"],
+      properties: { model: sentArg, name: sentNameArg },
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true },
@@ -146,11 +176,11 @@ const TOOLS = [
       "Returns the model with fewer, bigger klossar where it looks and stands exactly the same " +
       "(klossar of the same color side by side on a level merge: two 2x2 into a 2x4, and so on). " +
       "Write the returned model text back to the file. Comments are not kept. With the name of a " +
-      "model that is visualized, its view shows the merge happen.",
+      "model that is visualized, its view shows the merge happen; give only the name to optimize " +
+      "that model as it is.",
     inputSchema: {
       type: "object",
-      properties: { model: modelArg, name: nameArg },
-      required: ["model"],
+      properties: { model: sentArg, name: sentNameArg },
       additionalProperties: false,
     },
   },
@@ -183,19 +213,42 @@ function errorText(e: unknown): string {
   throw e;
 }
 
+/** How many lines of a file `text` is (a final newline does not start another line). */
+function lineCount(text: string): number {
+  return text.replace(/\r?\n$/, "").split(/\r?\n/).length;
+}
+
 function callTool(name: string, args: Record<string, unknown>, ctx: McpContext): CallResult {
   const url = (code: string) => `${ctx.baseUrl}/s/${code}`;
   const who = ctx.email || "-";
-  const model = () => {
+  const viewName = () => (typeof args.name === "string" ? args.name.trim() : "");
+  /** The model text sent, if any (a file name is not a model: kloss cannot read files). */
+  const sent = (): string | undefined => {
+    if (args.model === undefined) return undefined;
     if (typeof args.model !== "string") throw new McpToolError("Give the model as .kl text.");
-    // a file name is not a model: kloss cannot read the caller's files
     if (/^[^\s|,]+\.kl$/i.test(args.model.trim()))
       throw new McpToolError(
-        `"${args.model.trim()}" is a file name. kloss cannot read your files: send the file's whole text as model.`,
+        `"${args.model.trim()}" is a file name. kloss cannot read your files: send the file's text as model (a big file in parts, with visualize and append).`,
       );
     return args.model;
   };
-  const viewName = () => (typeof args.name === "string" ? args.name.trim() : "");
+  const model = () => {
+    const text = sent();
+    if (text === undefined) throw new McpToolError("Give the model as .kl text.");
+    return text;
+  };
+  /** The model visualized under name, for a call that leaves model out. */
+  const visualized = () => {
+    const label = viewName();
+    const s = label ? ctx.sessions.named(who, label) : undefined;
+    if (!s)
+      throw new McpToolError(
+        label
+          ? `No model is visualized as "${label}" (it may have expired). Send the model's text, or visualize it first (in parts if it is big).`
+          : "Give the model as .kl text, or the name of a model you have visualized.",
+      );
+    return s;
+  };
   try {
     switch (name) {
       case "kloss_format":
@@ -204,8 +257,36 @@ function callTool(name: string, args: Record<string, unknown>, ctx: McpContext):
         const text = model();
         const label = viewName() || "model";
         const existing = ctx.sessions.named(who, label);
+        if (args.append === true) {
+          if (!existing)
+            return failure(
+              `No model called "${label}" to add to (it may have expired). Send the first part without append.`,
+            );
+          const from = typeof args.from_line === "number" ? args.from_line : undefined;
+          const expected = (existing.linesReceived ?? 0) + 1;
+          if (from === undefined)
+            return failure(
+              `Give from_line with append: the file's line number of this part's first line (the next part starts at line ${expected}).`,
+            );
+          if (from !== expected)
+            return failure(
+              `This part starts at line ${from}, but the parts so far end at line ${expected - 1}: send the part that starts at line ${expected}. Nothing was added.`,
+            );
+          const added = existing.model.append(text, ctx.email);
+          existing.linesReceived = expected - 1 + lineCount(text);
+          return json({
+            url: url(existing.code),
+            name: label,
+            klossar: existing.model.klossar.length,
+            view: `part added: ${added} klossar (they fall into place in an open tab)`,
+            lines_received: existing.linesReceived,
+            next_from_line: existing.linesReceived + 1,
+            note: "If the file has more lines, send the next part now, from next_from_line.",
+          });
+        }
         if (existing) {
           const { change, added } = existing.model.show(text, ctx.email);
+          existing.linesReceived = lineCount(text);
           return json({
             url: url(existing.code),
             name: label,
@@ -219,12 +300,15 @@ function callTool(name: string, args: Record<string, unknown>, ctx: McpContext):
           });
         }
         const s = ctx.sessions.create(text, ctx.email);
+        s.linesReceived = lineCount(text);
         ctx.sessions.setNamed(who, label, s);
         return json({
           url: url(s.code),
           name: label,
           klossar: s.model.klossar.length,
           view: "new: open the link to see it",
+          lines_received: s.linesReceived,
+          next_from_line: s.linesReceived + 1,
         });
       }
       case "render": {
@@ -232,19 +316,26 @@ function callTool(name: string, args: Record<string, unknown>, ctx: McpContext):
         if (!VIEWS.includes(view))
           return failure(`Unknown view "${view}"; use ${VIEWS.join(", ")}.`);
         const size = typeof args.size === "number" ? args.size : 512;
-        const inputs = parseModel(model());
-        if (inputs.length > MAX_KLOSSAR)
-          return failure(`A model holds at most ${MAX_KLOSSAR} klossar.`);
-        const png = renderModel(placeAll(inputs), { view, size });
+        const text = sent();
+        let klossar: readonly PlacedKloss[];
+        if (text === undefined) klossar = visualized().model.klossar;
+        else {
+          const inputs = parseModel(text);
+          if (inputs.length > MAX_KLOSSAR)
+            return failure(`A model holds at most ${MAX_KLOSSAR} klossar.`);
+          klossar = placeAll(inputs);
+        }
+        const png = renderModel(klossar, { view, size });
         return {
           content: [
             { type: "image", data: Buffer.from(png).toString("base64"), mimeType: "image/png" },
-            { type: "text", text: `The ${view} view, ${inputs.length} klossar.` },
+            { type: "text", text: `The ${view} view, ${klossar.length} klossar.` },
           ],
         };
       }
       case "check": {
-        const report = checkModel(model());
+        const text = sent();
+        const report = checkModel(text ?? visualized().model.text());
         if (report.ok) return json(report);
         // the problem first, in words; then the report
         return {
@@ -256,12 +347,13 @@ function callTool(name: string, args: Record<string, unknown>, ctx: McpContext):
         };
       }
       case "optimize": {
-        const text = model();
+        const text = sent();
         const label = viewName();
-        const s = label ? ctx.sessions.named(who, label) : undefined;
+        const s =
+          text === undefined ? visualized() : label ? ctx.sessions.named(who, label) : undefined;
         if (s) {
           // the view shows the model as sent, then the merge happens in front of the viewer
-          s.model.show(text, ctx.email);
+          if (text !== undefined) s.model.show(text, ctx.email);
           const r = s.model.optimize();
           return json({
             before: r.before,
@@ -271,7 +363,7 @@ function callTool(name: string, args: Record<string, unknown>, ctx: McpContext):
             model: s.model.text(),
           });
         }
-        const inputs = parseModel(text);
+        const inputs = parseModel(text ?? "");
         if (inputs.length > MAX_KLOSSAR)
           return failure(`A model holds at most ${MAX_KLOSSAR} klossar.`);
         const r = optimize(inputs);
