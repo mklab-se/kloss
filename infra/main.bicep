@@ -32,6 +32,8 @@ param mcpOnStart bool = false
 
 @description('A host name of our own, like kloss.example.com (azd env set KLOSS_DOMAIN ...). Needs a CNAME to the app and a TXT record asuid.<name> with the verification id first; see docs/TRAINER.md.')
 param klossDomain string = ''
+@description('Keep every model visualized through MCP in blob storage (the gallery in /admin).')
+param saveModels bool = true
 
 var tags = { 'azd-env-name': environmentName, app: 'kloss' }
 var appName = 'ca-kloss-${environmentName}'
@@ -65,6 +67,7 @@ module resources 'modules/resources.bicep' = {
     sessionIdle: sessionIdle
     mcpOnStart: mcpOnStart
     domain: klossDomain
+    saveModels: saveModels
   }
 }
 

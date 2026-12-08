@@ -4,18 +4,22 @@
  * the OAuth endpoints MCP clients use to log in.
  */
 import type { Server } from "bun";
-import { FormatError, parseKlossJson } from "../core/format.ts";
+import { FormatError, parseKlossJson, parseModel } from "../core/format.ts";
+import { placeAll } from "../core/landing.ts";
 import { MAX_BODY_BYTES } from "../core/types.ts";
 import viewer from "../web/index.html";
 import start from "../web/start.html";
+import workshop from "../web/workshop.html";
 import { ACCESS_TTL, type Auth, REFRESH_TTL } from "./auth.ts";
 import { FlockFullError } from "./flock.ts";
+import type { Gallery } from "./gallery.ts";
 import { handleMcp, type RpcMessage, toolCallLine } from "./mcp.ts";
 import { LimitError, type ModelEvent, UndoError } from "./model.ts";
 import { docsPage, openApi } from "./openapi.ts";
-import { adminPage, loginPage, withStatus } from "./pages.ts";
+import { adminPage, galleryPage, loginPage, withStatus } from "./pages.ts";
 import { renderModel, VIEWS, type View } from "./render.ts";
 import type { Session, SessionStore } from "./sessions.ts";
+import { workshopPart2 } from "./workshop.ts";
 
 export interface ServerOptions {
   sessions: SessionStore;
@@ -29,6 +33,8 @@ export interface ServerOptions {
   publicUrl?: string;
   /** How often idle sessions are swept (ms). */
   sweepMs?: number;
+  /** With --save-models: where every visualized model is kept (shown in /admin/gallery). */
+  gallery?: Gallery;
   /** Where log lines go (MCP tool calls, the MCP switch, expired sessions); default console.log. */
   log?: (line: string) => void;
 }
@@ -402,9 +408,26 @@ export function startServer(opts: ServerOptions): Server<undefined> {
       email,
     });
 
+  /** Gallery pictures, rendered once per saved version and view. */
+  const pictures = new Map<string, Uint8Array<ArrayBuffer>>();
+
   const routes: Record<string, unknown> = {
-    "/": start,
+    "/": workshop,
+    "/start": start,
     "/s/:code": viewer,
+
+    // the workshop's second half: it exists only while MCP is on, and needs login
+    "/api/workshop": {
+      GET: (req: Req) => {
+        if (!mcp.enabled) return notFound();
+        if (identify(req) === null)
+          return Response.json({ login: "/login?next=/%23/mcp" }, { status: 401 });
+        return Response.json(
+          { html: workshopPart2(baseUrl(req), auth.enabled) },
+          { headers: { "cache-control": "no-store" } },
+        );
+      },
+    },
 
     "/healthz": () => Response.json({ status: "ok", version: opts.version, auth: auth.enabled }),
 
@@ -633,7 +656,12 @@ export function startServer(opts: ServerOptions): Server<undefined> {
             intro: "Log in with your e-mail address and the admin password.",
           });
         }
-        return adminPage({ mcp: mcp.enabled, email: email || undefined, loginOn: auth.enabled });
+        return adminPage({
+          mcp: mcp.enabled,
+          email: email || undefined,
+          loginOn: auth.enabled,
+          gallery: opts.gallery?.store.where,
+        });
       },
       POST: async (req: Req, server: Server<undefined>) => {
         if (!adminAvailable()) return notFound();
@@ -661,6 +689,81 @@ export function startServer(opts: ServerOptions): Server<undefined> {
         return formHandler(async () => {
           if (adminIdentity(req) === null) return seeOther("/admin");
           setMcp((await readParams(req)).get("enabled") === "true", "from /admin");
+          return seeOther("/admin");
+        })(req, server);
+      },
+    },
+    "/admin/gallery": {
+      GET: (req: Req) => {
+        if (!adminAvailable()) return notFound();
+        if (adminIdentity(req) === null) return seeOther("/admin");
+        return galleryPage({ saving: opts.gallery !== undefined });
+      },
+    },
+    "/api/admin/gallery": {
+      GET: async (req: Req) => {
+        if (!adminAvailable()) return notFound();
+        if (adminIdentity(req) === null) {
+          return Response.json({ error: "admin login required" }, { status: 401 });
+        }
+        try {
+          const models = (await opts.gallery?.list()) ?? [];
+          return Response.json(
+            { saving: opts.gallery !== undefined, models: models.map(({ text: _, ...m }) => m) },
+            { headers: { "cache-control": "no-store" } },
+          );
+        } catch (e) {
+          return errorResponse(e);
+        }
+      },
+    },
+    "/admin/gallery/:id/picture.png": {
+      GET: async (req: Req) => {
+        if (!adminAvailable() || !opts.gallery) return notFound();
+        if (adminIdentity(req) === null) return notFound();
+        try {
+          const saved = await opts.gallery.get(req.params.id ?? "");
+          if (!saved) return notFound();
+          const view = (new URL(req.url).searchParams.get("view") ?? "iso") as View;
+          const key = `${saved.id}|${saved.savedAt}|${view}`;
+          let png = pictures.get(key);
+          if (!png) {
+            png = renderModel(placeAll(parseModel(saved.text)), {
+              view: VIEWS.includes(view) ? view : "iso",
+              size: 480,
+            });
+            if (pictures.size > 500) pictures.clear();
+            pictures.set(key, png);
+          }
+          return new Response(png, {
+            headers: { "content-type": "image/png", "cache-control": "private, max-age=60" },
+          });
+        } catch (e) {
+          return errorResponse(e);
+        }
+      },
+    },
+    "/admin/gallery/:id/open": {
+      // the saved model in a new session, to look at it in 3D
+      POST: async (req: Req, server: Server<undefined>) => {
+        if (!adminAvailable() || !opts.gallery) return notFound();
+        return formHandler(async () => {
+          const email = adminIdentity(req);
+          if (email === null) return seeOther("/admin");
+          const saved = await opts.gallery?.get(req.params.id ?? "");
+          if (!saved) return notFound();
+          const s = sessions.create(saved.text, email || undefined);
+          return seeOther(`/s/${s.code}`);
+        })(req, server);
+      },
+    },
+    "/admin/gallery/clear": {
+      POST: async (req: Req, server: Server<undefined>) => {
+        if (!adminAvailable()) return notFound();
+        return formHandler(async () => {
+          if (adminIdentity(req) === null) return seeOther("/admin");
+          const removed = (await opts.gallery?.clear()) ?? 0;
+          log(`gallery cleared from /admin (${removed} models removed)`);
           return seeOther("/admin");
         })(req, server);
       },
@@ -751,6 +854,10 @@ export function startServer(opts: ServerOptions): Server<undefined> {
         email: email || undefined,
         baseUrl: baseUrl(req),
         version: opts.version,
+        onVisualized: opts.gallery
+          ? (who: string, name: string, s: Session) =>
+              void opts.gallery?.save(who, name, s.model.text(), s.model.klossar.length)
+          : undefined,
       };
       const messages = (Array.isArray(body) ? body : [body]) as RpcMessage[];
       const answers = messages

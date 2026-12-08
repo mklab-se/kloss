@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Server } from "bun";
 import { Auth } from "../../src/server/auth.ts";
+import { FolderStore, Gallery } from "../../src/server/gallery.ts";
 import { startServer } from "../../src/server/http.ts";
 import { SessionStore } from "../../src/server/sessions.ts";
 
@@ -10,7 +14,9 @@ const secret = new TextEncoder().encode("http-test-secret-http-test-secret");
 let server: Server<undefined> | undefined;
 let base = "";
 
-function serve(o: { password?: string; adminPassword?: string; mcp?: boolean } = {}) {
+function serve(
+  o: { password?: string; adminPassword?: string; mcp?: boolean; gallery?: Gallery } = {},
+) {
   const sessions = new SessionStore({ idleMs: 60_000, maxSessions: 5 });
   const auth = new Auth({ password: o.password, adminPassword: o.adminPassword, secret });
   server = startServer({
@@ -20,6 +26,7 @@ function serve(o: { password?: string; adminPassword?: string; mcp?: boolean } =
     port: 0,
     hostname: "127.0.0.1",
     version: "1.2.3",
+    gallery: o.gallery,
   });
   base = `http://127.0.0.1:${server.port}`;
   return { sessions, auth };
@@ -180,7 +187,7 @@ describe("sessions (login off)", () => {
 
   test("the start page and the viewer are served", async () => {
     serve();
-    for (const path of ["/", "/s/otter-maple-42"]) {
+    for (const path of ["/", "/start", "/s/otter-maple-42"]) {
       const page = await req(path);
       expect(page.status).toBe(200);
       expect(page.headers.get("content-type")).toContain("text/html");
@@ -649,5 +656,139 @@ describe("chickens (only in the REST API)", () => {
       event: "moves",
       data: { moves: [{ id: 2, kind: "spawn" }] },
     });
+  });
+});
+
+describe("the workshop site", () => {
+  test("the page at / says nothing about MCP", async () => {
+    serve({ password: "letmein" });
+    const html = await (await req("/")).text();
+    expect(html).toContain("workshop");
+    expect(html).not.toMatch(/\bMCP\b/);
+  });
+
+  test("steps 4 to 11 do not exist while MCP is off, need login while on", async () => {
+    const { auth } = serve({ password: "letmein", adminPassword: "boss" });
+    const unknown = await (await req("/no-such-thing")).text();
+    const off = await req("/api/workshop");
+    expect(off.status).toBe(404);
+    expect(await off.text()).toBe(unknown);
+    const admin = auth.adminToken("host@example.com");
+    await req("/api/admin/mcp", {
+      method: "PUT",
+      body: JSON.stringify({ enabled: true }),
+      headers: { authorization: `Bearer ${admin}`, "content-type": "application/json" },
+    });
+    const anonymous = await req("/api/workshop");
+    expect(anonymous.status).toBe(401);
+    expect(((await anonymous.json()) as { login: string }).login).toBe("/login?next=/%23/mcp");
+    const res = await req("/api/workshop", {
+      headers: { authorization: `Bearer ${await token()}` },
+    });
+    expect(res.status).toBe(200);
+    const { html } = (await res.json()) as { html: string };
+    for (const id of [
+      "mcp",
+      "choose",
+      "connect",
+      "visualize",
+      "castle",
+      "api",
+      "chickens",
+      "done",
+    ]) {
+      expect(html).toContain(`id="${id}"`);
+    }
+    expect(html).toContain(`${base}/mcp`);
+    expect(html).toContain("/api/token");
+  });
+
+  test("locally (login off, MCP on) the steps come without login or a token", async () => {
+    serve({ mcp: true });
+    const res = await req("/api/workshop");
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { html: string }).html).not.toContain("TOKEN=");
+  });
+});
+
+describe("the gallery (--save-models)", () => {
+  const visualize = (model: string, name: string, headers: Record<string, string> = {}) =>
+    post(
+      "/mcp",
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "visualize", arguments: { model, name } },
+      }),
+      { "content-type": "application/json", ...headers },
+    );
+
+  test("keeps the latest version of every visualized model; admin can look, open and clear", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "kloss-gallery-"));
+    const gallery = new Gallery(new FolderStore(dir), () => {});
+    const { sessions } = serve({ mcp: true, gallery });
+    expect((await visualize("0,0|2x2|red\n", "tower.kl")).status).toBe(200);
+    expect((await visualize("0,0|2x2|red\n.\n", "tower.kl")).status).toBe(200);
+    expect((await visualize("0,0|2x4|blue\n", "wall.kl")).status).toBe(200);
+    const list = (await (await req("/api/admin/gallery")).json()) as {
+      saving: boolean;
+      models: { id: string; name: string; klossar: number }[];
+    };
+    expect(list.saving).toBe(true);
+    expect(list.models.map((m) => `${m.name}:${m.klossar}`).sort()).toEqual([
+      "tower.kl:2",
+      "wall.kl:1",
+    ]);
+    const tower = list.models.find((m) => m.name === "tower.kl");
+    const picture = await req(`/admin/gallery/${tower?.id}/picture.png`);
+    expect(picture.headers.get("content-type")).toBe("image/png");
+    const open = await post(`/admin/gallery/${tower?.id}/open`, "");
+    expect(open.status).toBe(303);
+    const code = open.headers.get("location")?.split("/s/")[1] ?? "";
+    expect(sessions.get(code)?.model.klossar).toHaveLength(2);
+    expect((await post("/admin/gallery/clear", "")).status).toBe(303);
+    const after = (await (await req("/api/admin/gallery")).json()) as { models: unknown[] };
+    expect(after.models).toEqual([]);
+  });
+
+  test("the people behind the models are not in what is saved", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "kloss-gallery-"));
+    const gallery = new Gallery(new FolderStore(dir), () => {});
+    const { auth } = serve({ password: "letmein", mcp: true, gallery });
+    const t = auth.accessToken("secret.person@example.com");
+    await visualize("0,0|2x2|red\n", "plan.kl", { authorization: `Bearer ${t}` });
+    await gallery.list();
+    const files = await readdir(dir);
+    expect(files).toHaveLength(1);
+    const saved = await readFile(join(dir, files[0] ?? ""), "utf8");
+    expect(saved).toContain("plan.kl");
+    expect(saved).not.toContain("secret.person");
+  });
+
+  test("without --save-models nothing is kept, and admin says so", async () => {
+    serve({ mcp: true });
+    await visualize("0,0|2x2|red\n", "tower.kl");
+    const list = (await (await req("/api/admin/gallery")).json()) as {
+      saving: boolean;
+      models: unknown[];
+    };
+    expect(list).toEqual({ saving: false, models: [] });
+    expect(await (await req("/admin")).text()).toContain("Models are not saved");
+  });
+
+  test("with login on, the gallery needs the admin password", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "kloss-gallery-"));
+    serve({
+      password: "letmein",
+      adminPassword: "boss",
+      gallery: new Gallery(new FolderStore(dir)),
+    });
+    expect((await req("/api/admin/gallery")).status).toBe(401);
+    expect((await req("/admin/gallery")).status).toBe(303);
+    const user = await token();
+    const res = await req("/api/admin/gallery", { headers: { authorization: `Bearer ${user}` } });
+    expect(res.status).toBe(401);
+    expect((await post("/admin/gallery/clear", "")).headers.get("location")).toBe("/admin");
   });
 });

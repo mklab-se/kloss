@@ -14,10 +14,13 @@ param sessionIdle string
 param mcpOnStart bool
 @description('A host name of our own (empty: only the default address).')
 param domain string = ''
+@description('Keep every model visualized through MCP in blob storage (the gallery in /admin).')
+param saveModels bool = true
 
 var token = toLower(uniqueString(subscription().id, resourceGroup().id, environmentName))
 var appName = 'ca-kloss-${environmentName}'
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
+var blobDataContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: 'log-kloss-${token}'
@@ -54,6 +57,50 @@ resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrPullRoleId)
   }
 }
+
+// The gallery: models saved with --save-models, read and written by the app's identity only
+// (no keys, no public access).
+resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = if (saveModels) {
+  name: 'stkloss${token}'
+  location: location
+  tags: tags
+  kind: 'StorageV2'
+  sku: { name: 'Standard_LRS' }
+  properties: {
+    allowBlobPublicAccess: false
+    allowSharedKeyAccess: false
+    minimumTlsVersion: 'TLS1_2'
+    supportsHttpsTrafficOnly: true
+  }
+}
+
+resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = if (saveModels) {
+  parent: storage
+  name: 'default'
+}
+
+resource galleryContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (saveModels) {
+  parent: blobService
+  name: 'gallery'
+  properties: { publicAccess: 'None' }
+}
+
+resource galleryAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (saveModels) {
+  scope: storage
+  name: guid(storage.id, pullIdentity.id, blobDataContributorRoleId)
+  properties: {
+    principalId: pullIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobDataContributorRoleId)
+  }
+}
+
+var galleryEnv = saveModels
+  ? [
+      { name: 'KLOSS_SAVE_MODELS', value: '${storage!.properties.primaryEndpoints.blob}gallery' }
+      { name: 'AZURE_CLIENT_ID', value: pullIdentity.properties.clientId }
+    ]
+  : []
 
 resource environment 'Microsoft.App/managedEnvironments@2026-07-01' = {
   name: 'cae-kloss-${token}'
@@ -126,7 +173,7 @@ resource app 'Microsoft.App/containerApps@2026-07-01' = {
             cpu: json('0.5')
             memory: '1Gi'
           }
-          env: concat(secretEnv, [
+          env: concat(secretEnv, galleryEnv, [
             { name: 'KLOSS_SESSION_IDLE', value: sessionIdle }
             { name: 'KLOSS_MCP', value: mcpOnStart ? '1' : '0' }
             { name: 'ASPNETCORE_HTTP_PORTS', value: '8080' } // only used by the placeholder image

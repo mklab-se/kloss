@@ -417,7 +417,7 @@ describe("the kloss skill (Skills over MCP)", () => {
       const read = call(ctx, "resources/read", { uri: file.uri }).result as {
         contents: { text: string }[];
       };
-      const text = read.contents[0]!.text;
+      const text = read.contents[0]?.text ?? "";
       expect(file.digest).toBe(sha256(text));
       expect(file.size).toBe(new TextEncoder().encode(text).length);
     }

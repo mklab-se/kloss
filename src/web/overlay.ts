@@ -186,7 +186,7 @@ export function createOverlay(root: HTMLElement, code: string): Overlay {
     gone(message) {
       goneCard.replaceChildren(
         el("div", "gone-title", message),
-        Object.assign(el("a", "gone-link", "Go to the start page"), { href: "/" }),
+        Object.assign(el("a", "gone-link", "Go to the start page"), { href: "/start" }),
       );
       goneCard.hidden = false;
       empty.hidden = true;

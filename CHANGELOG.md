@@ -25,6 +25,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A guided workshop at `/`.** The home page is now a dark, animated walk-through in steps that
+  slide in from the side: the `.kl` format (with a copy box for your agent), a first model
+  built blind, then MCP, connecting your agent (Copilot CLI, VS Code, the Copilot app, Claude
+  Code, Codex, ChatGPT; in the cloud or on your own machine), visualizing, a bigger build, MCP
+  versus the REST API, and chickens. The steps about MCP appear only while MCP is on, and after
+  login. The old start page moved to `/start`. Login and admin pages got the same dark look.
+- **`--save-models`** (for `kloss serve` and `kloss mcp`, or `KLOSS_SAVE_MODELS`): keeps the
+  latest version of every model visualized through MCP, in a folder or an Azure blob container
+  (managed identity). `/admin` gets **Show gallery** (every saved model in a live grid; click
+  one to open it in 3D) and **Clear gallery**. Saved models carry their name and text, never
+  who sent them. The Azure setup creates the storage and turns saving on.
 - **A kloss skill over MCP.** The server offers a `kloss` skill with the Skills over MCP extension
   (`skills/list`, `skills/get`): how to work with `.kl` files through kloss, tips for building
   strong models, and the format as a reference file. Its files are plain MCP resources too

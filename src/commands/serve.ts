@@ -2,10 +2,14 @@
  * `kloss serve`: the start page, the live 3D viewer and the REST API for many sessions at once,
  * all in memory. Login is on when KLOSS_PASSWORD is set; the MCP endpoint is off unless asked.
  */
+
+import { join } from "node:path";
 import type { Server } from "bun";
 import { dim } from "../color.ts";
 import { VERSION } from "../meta.ts";
+import { cacheDir } from "../paths.ts";
 import { Auth, readSecret, tokenSecret } from "../server/auth.ts";
+import { Gallery, galleryStore } from "../server/gallery.ts";
 import { startServer } from "../server/http.ts";
 import { SessionStore } from "../server/sessions.ts";
 
@@ -17,6 +21,25 @@ export interface ServeOptions {
   /** Idle time before a session is removed, like "2h", "30m" or "90s". */
   sessionIdle: string;
   maxSessions: number;
+  /**
+   * Keep every model visualized through MCP: true (the default folder), a folder, or an https
+   * URL of an Azure blob container. Off when undefined or false.
+   */
+  saveModels?: boolean | string;
+}
+
+/** The gallery for a --save-models value (KLOSS_SAVE_MODELS), or undefined when saving is off. */
+export function galleryFor(
+  save: boolean | string | undefined,
+  env: Record<string, string | undefined> = process.env,
+  log: (line: string) => void = console.error,
+): Gallery | undefined {
+  const fromEnv = env.KLOSS_SAVE_MODELS?.trim();
+  const value = save ?? (fromEnv && !["0", "false"].includes(fromEnv) ? fromEnv : undefined);
+  if (value === undefined || value === false) return undefined;
+  const where =
+    value === true || value === "1" || value === "true" ? join(cacheDir(), "gallery") : value;
+  return new Gallery(galleryStore(where, env), log);
 }
 
 /** "2h", "30m", "90s" or plain milliseconds, as milliseconds. */
@@ -73,6 +96,7 @@ export async function runServe(
     maxSessions: opts.maxSessions,
   });
   const version = await buildVersionAsync(env);
+  const gallery = galleryFor(opts.saveModels, env);
   const server = startServer({
     sessions,
     auth,
@@ -81,6 +105,7 @@ export async function runServe(
     hostname: opts.host,
     version,
     publicUrl: env.KLOSS_PUBLIC_URL,
+    gallery,
   });
   const shownHost = opts.host === "0.0.0.0" ? "localhost" : opts.host;
   const url = env.KLOSS_PUBLIC_URL ?? `http://${shownHost}:${server.port}`;
@@ -91,6 +116,8 @@ export async function runServe(
     ),
   );
   if (opts.mcp) console.log(`MCP at ${url}/mcp`);
+  if (gallery)
+    console.log(dim(`Models visualized through MCP are saved to ${gallery.store.where}`));
   if (auth.enabled) {
     const bearer = ' -H "Authorization: Bearer $TOKEN"';
     console.log(dim("Log in, start a session and drop a kloss:"));

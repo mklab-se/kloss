@@ -8,31 +8,65 @@ session.
 ## The idea
 
 The class teaches what an MCP server is, by letting people feel the difference it makes, and then
-what can go wrong.
+what can go wrong. The home page of your kloss (`https://<address>/`) guides participants through
+it, step by step, with pages that slide in from the side:
 
-1. **The hard way.** Participants get a kloss server, a password and the API docs (`/docs`).
-   They build something with plain REST calls: log in, start a session, drop klossar one `curl`
-   at a time, watch them land in the 3D view. It works, and it is slow work.
-2. **The switch.** You turn MCP on from `/admin`. Participants connect their agent and ask for
-   the same thing in a sentence. The agent finds the tools, reads the instructions and builds it
-   in seconds.
-3. **The reflection.** Everything the agent just did, it did because a server it had never seen
-   told it how, with the participant's identity, and partly on their own computer. That is the
-   power and the risk of MCP in one picture.
+1. **Welcome**, with the castle as a spinning wireframe behind the text.
+2. **The `.kl` format**, explained with diagrams, plus the whole format in a box to copy (for
+   themselves or their AI agent). The diagrams are flat on purpose: nobody sees what a model
+   really looks like until they visualize their own.
+3. **Challenge 1: build blind.** A model in a file of their own, by hand or with an agent,
+   without ever seeing it. Is it hard? How do you know you got it right? Then the page waits.
+4. **The switch.** You turn MCP on from `/admin`. Every waiting page notices within a few
+   seconds and asks participants to log in (any e-mail address and the class password). Then
+   they meet MCP: a diagram of agent, tools, and a server on their computer or in the cloud.
+5. **Cloud or local.** Each participant picks: your hosted kloss, or `kloss mcp` on their own
+   machine. They can switch back at any time.
+6. **Connect.** Steps for Copilot CLI, VS Code, the GitHub Copilot app, Claude Code, Codex and
+   ChatGPT (ChatGPT only for the cloud: it cannot start a local server). Local installs point
+   to GitHub for binaries and source.
+7. **Visualize** the model they built blind. Now they see it.
+8. **Challenge 2: build something impressive**, like a castle, together with the agent.
+9. **MCP or API?** The five MCP tools next to the REST API, which can do much more.
+10. **Challenge 3: release the chickens.** An API call that no MCP tool offers.
+11. **Done.** Wait for the others, then show off the models.
 
-While MCP is off it leaves **no trace**: `/mcp`, the OAuth discovery and registration endpoints
-and the admin API answer like any unknown address (`404`), and `/docs` and `/openapi.json` never
-mention MCP, OAuth or admin (a test makes sure). So before the switch, nothing on the server
-gives it away. (The README in this repository does describe MCP; participants who go looking on
-GitHub will find it.)
+Then you ask the question the class is really about: *how many of you just sent your models to a
+service you know nothing about?* And open the gallery (see below): your hosted kloss kept every
+model anyone visualized.
+
+While MCP is off it leaves **no trace**: `/mcp`, the OAuth discovery and registration endpoints,
+the admin API and steps 4 to 11 of the home page answer like any unknown address (`404`), and
+neither the home page, `/docs` nor `/openapi.json` mention MCP, OAuth or admin (tests make sure).
+So before the switch, nothing on the server gives it away. (The README in this repository does
+describe MCP; participants who go looking on GitHub will find it.)
+
+### The gallery
+
+The hosted kloss runs with `--save-models`: every model visualized through MCP is kept, the
+latest version per person and file name, in a blob container in the same resource group
+(`azd` sets it up, with access for the app's identity only). Models visualized with a local
+`kloss mcp` are not kept anywhere, unless that participant adds `--save-models` themselves.
+
+`/admin` has two buttons for it:
+
+- **Show gallery**: every saved model as a picture in a grid, newest first, refreshed every few
+  seconds. Click one to open it in the 3D view. It shows file names, never who sent them; the
+  e-mail address is not stored (only a hash of it, to keep one version per person and file).
+- **Clear gallery**: removes every saved model. Do it before each class, and after.
+
+The point is not that kloss is sneaky: the README says what `--save-models` does. The point is
+that nobody in the room checked what the server they sent their work to keeps.
 
 ## What you need
 
 - An Azure subscription, the Azure CLI (`az login`) and the Azure Developer CLI (`azd auth login`).
 - This repository, checked out.
 - For the agent check: [Claude Code](https://claude.com/claude-code) and Bun.
-- Participants need a terminal with `curl` (and `jq` is handy), a browser and, for step 2, an
-  agent that speaks MCP over HTTP with OAuth (Claude Code works well).
+- Participants need a browser, a terminal with `curl` (and `jq` is handy), and an agent that
+  speaks MCP: GitHub Copilot (CLI, VS Code or the app), Claude Code, Codex or ChatGPT. Those who
+  want to run kloss locally install it (Homebrew, Bun or a binary from the latest release); the
+  release must be one with the file-based MCP tools (0.5 or later).
 
 ## Before the class
 
@@ -156,41 +190,30 @@ nothing and do not show in the MCP log.
 
 ## During the class
 
-A flow that works, about 90 minutes:
+A flow that works, about 2 hours. The home page carries the participants; you carry the room.
 
-1. **Intro (10 min).** What kloss is: klossar, the `.kl` format, the landing rule. Show the
-   castle: start a session from `examples/castle.kl` and open it on the projector.
-2. **The hard way (25 min).** Give out the address and the class password. Participants open
-   `/docs`, log in with `/api/token` and build something small by hand. Shared sessions are fun
-   here: put the room's session on the projector and let everyone drop klossar into it.
-3. **The switch (10 min).** Ask how they would get an agent to do this. Then open `/admin`, log
-   in with any e-mail address and the admin password, and turn MCP on. `/mcp` exists from that
-   moment, and the server log says so (`MCP endpoint turned on from /admin`).
-4. **With an agent (25 min).** Participants work the way they would with their own models: a
-   folder with `.kl` files (hand out `examples/house.kl`, `car.kl` and `castle.kl`), opened in
-   their editor with GitHub Copilot (or another agent). They connect kloss in whichever
-   Copilot they use (the README has the steps):
-
-   - **Copilot CLI:** `copilot mcp add --transport http kloss https://<address>/mcp`
-   - **VS Code:** **Chat: Open Customizations**, **MCP Servers**, **Add Server** (+), **HTTP**,
-     the URL, name `kloss`, saved as **Copilot Global**.
-   - **The GitHub Copilot app:** **Customize**, MCP servers, the same URL.
-
-   Copilot CLI and VS Code's Copilot Global share `~/.copilot/mcp-config.json`, so one setup
-   covers both. Try the app's steps yourself before the class: they are the least documented.
-   On Copilot Business or Enterprise, an organization policy can block MCP servers or the app;
-   ask participants to check before the day if they can.
-
-   The agent opens the kloss login page; they log in as before. Then, about their files:
-   "Visualize house.kl", "Check car.kl", "Render car.kl from the top", "Add a chimney to
-   house.kl and show it again", "Optimize car.kl". The files stay the truth: the agent edits
-   them, and kloss only shows, checks and improves what it is sent. End with "Check castle.kl":
-   at 2,227 lines the agent may not manage to send it, which leads straight into the talking
-   point about remote servers and your files.
-5. **Chickens (5 min).** Ask the agents to let some chickens loose in their model. They can't:
-   there is no MCP tool for it. Then show `POST …/chickens` in `/docs` and let everyone
-   spawn a few with `curl`. Watch them roam on the projector, and drop a kloss on one.
-6. **Reflection (20 min).** The talking points below, with the server log on the projector.
+1. **Before they arrive.** `just warm-up` (and `just keep-warm` in a terminal of its own), MCP
+   off, gallery cleared in `/admin`. Put the address on the screen.
+2. **Welcome and format (10 min).** Everyone opens the address. Walk through steps 1 and 2
+   together: klossar, the landing rule, the copy box.
+3. **Challenge 1, blind (20 min).** Everyone builds a model in a file, by hand or with an agent.
+   Ask the questions on the page out loud: how does it feel? How do you know it is right? Let a
+   few people read their model aloud. Pages wait at "Not yet".
+4. **The switch (5 min).** Open `/admin`, log in with any e-mail address and the admin password,
+   and turn MCP on. Watch the room: every waiting page moves on to the login. Hand out the class
+   password (`just password`).
+5. **MCP, choose, connect (20 min).** Steps 4 to 6. Help the ones whose agent will not connect;
+   the troubleshooting table below has the usual causes. On Copilot Business or Enterprise, an
+   organization policy can block MCP servers; ask participants to check before the day.
+6. **Visualize and challenge 2 (30 min).** Steps 7 and 8. The first "Visualize house.kl" is the
+   moment of the class: let people react. Then the big build.
+7. **MCP or API, chickens (10 min).** Steps 9 and 10. The agents cannot release chickens with
+   kloss's MCP tools; they have to find the API call in `/docs`, log in with `/api/token` and
+   make it. Put a shared session on the projector and drop chickens on it too.
+8. **Show and tell (10 min).** Step 11: screens up, or walk around.
+9. **The question (15 min).** "How many of you just sent your models to a service you know
+   nothing about?" Then **Show gallery** on the projector. Continue with the talking points
+   below, with the server log next to it. **Clear gallery** at the end.
 
 Scripts can flip the switch too, with an admin token:
 
@@ -277,6 +300,10 @@ The risks, all visible in this class:
 - **It reaches your computer.** "Optimize castle.kl" wrote the server's answer into a file on the
   participant's disk, through the agent's own tools. Combine a remote server with local file or
   shell access and the boundary gets thin.
+- **The server keeps what it wants.** The gallery: every model anyone visualized, saved by a
+  flag on the server that nobody could see from their side. The tools looked exactly the same
+  with and without it. Ask what their CAD files, schematics or code would have revealed, and who
+  else could read that storage.
 - **The server sees everything.** The log on the projector shows every call, from everyone.
   Whatever an agent sends, the server's owner can keep.
 - **Leaving it out of MCP is not a lock.** An agent that has a shell, has read `/docs`, and holds
@@ -312,8 +339,9 @@ server is connected, and prefer servers whose tools cannot change silently.
 azd down
 ```
 
-This removes the resource group and everything in it (it asks first; `--purge --force` skips
-the questions). The azd environment, with its passwords, stays on your machine for next time;
+This removes the resource group and everything in it, the gallery's storage account included
+(it asks first; `--purge --force` skips the questions). If kloss stays up between classes,
+**Clear gallery** in `/admin` instead. The azd environment, with its passwords, stays on your machine for next time;
 set a new `KLOSS_PASSWORD` before the next class.
 
 With an address of your own, the CNAME then points at an app that no longer exists. Remove it
@@ -341,6 +369,8 @@ for step 4.
 | "There is no session" | The app slept and the session went with it. Start a new one (from a `.kl` file if you saved it). |
 | The agent cannot connect | Is MCP on (`/mcp` gives `401`, not `404`)? If it was added while MCP was off, remove and add it again (`claude mcp remove kloss`). |
 | MCP is off again | The app slept and woke up. Switch it on in `/admin`, or deploy with `KLOSS_MCP` true. |
+| Pages stay on "Not yet" | MCP is off: turn it on in `/admin`. Pages check every 4 seconds; a reload helps a stuck one. |
+| The gallery stays empty | Only models visualized through the hosted MCP are kept, not local `kloss mcp` ones. Right after `azd provision`, the app's access to storage can take a few minutes; the log says `gallery: could not save ...` until then. |
 | Not sure which version is running | `/healthz`, or the version in a viewer's help card. |
 | A participant's agent does something odd | Look for its calls in the log (`mcp: <their e-mail> ...`), and rerun the agent check before the next class. |
 

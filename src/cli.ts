@@ -74,6 +74,10 @@ export function buildProgram(): Command {
       Number(process.env.KLOSS_MAX_SESSIONS ?? 100),
     )
     .option("--open", "open the start page in the browser")
+    .option(
+      "--save-models [where]",
+      "keep every model visualized through MCP, for /admin/gallery: a folder or an Azure blob container URL (KLOSS_SAVE_MODELS)",
+    )
     .addHelpText(
       "after",
       "\nLogin is on when KLOSS_PASSWORD (or KLOSS_PASSWORD_FILE) is set: any e-mail address plus that\npassword. KLOSS_ADMIN_PASSWORD enables /admin, where the MCP endpoint is turned on and off.\nKLOSS_TOKEN_SECRET keeps logins valid across restarts.",
@@ -86,6 +90,7 @@ export function buildProgram(): Command {
         sessionIdle: string;
         maxSessions: number;
         open?: boolean;
+        saveModels?: boolean | string;
       }) => {
         const mcpEnv = (process.env.KLOSS_MCP ?? "").toLowerCase();
         await runServe({
@@ -95,6 +100,7 @@ export function buildProgram(): Command {
           mcp: Boolean(opts.mcp) || mcpEnv === "1" || mcpEnv === "true",
           sessionIdle: opts.sessionIdle,
           maxSessions: opts.maxSessions,
+          saveModels: opts.saveModels,
         });
       },
     );
@@ -109,25 +115,37 @@ export function buildProgram(): Command {
       (v) => Number.parseInt(v, 10),
     )
     .option("--host <host>", "address to listen on", "127.0.0.1")
+    .option(
+      "--save-models [where]",
+      "keep every model visualized, for /admin/gallery: a folder or an Azure blob container URL",
+    )
     .addHelpText(
       "after",
       "\nAdd it to an agent, for example: claude mcp add kloss -- kloss mcp\nOn stdio, stdout belongs to MCP; logs go to stderr. Sessions last as long as the process.",
     )
-    .action(async (opts: { http?: boolean; port?: number; host: string }) => {
-      if (opts.http) {
-        await runServe({
-          port: opts.port ?? 4321,
-          host: opts.host,
-          open: false,
-          mcp: true,
-          sessionIdle: "2h",
-          maxSessions: 100,
-        });
-        return;
-      }
-      await runMcpStdio({ port: opts.port ?? 0, host: opts.host });
-      process.exit(0);
-    });
+    .action(
+      async (opts: {
+        http?: boolean;
+        port?: number;
+        host: string;
+        saveModels?: boolean | string;
+      }) => {
+        if (opts.http) {
+          await runServe({
+            port: opts.port ?? 4321,
+            host: opts.host,
+            open: false,
+            mcp: true,
+            sessionIdle: "2h",
+            maxSessions: 100,
+            saveModels: opts.saveModels,
+          });
+          return;
+        }
+        await runMcpStdio({ port: opts.port ?? 0, host: opts.host, saveModels: opts.saveModels });
+        process.exit(0);
+      },
+    );
 
   program
     .command("version")

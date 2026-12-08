@@ -36,8 +36,10 @@ You need the address of a kloss server (your host gives it to you, or
 [run your own](#run-your-own-kloss)) and, when login is on, the password. You log in with your
 own e-mail address: it is how others in a session see who dropped what. There is no sign-up.
 
-Open the address in a browser, log in, and start a session. A session is one model, with a short
-code like `otter-maple-42`; share the code and others can build in it with you or watch.
+Open the address in a browser: the home page walks you through it, step by step, from the `.kl`
+format to your first model. To build together right away, open `/start`, log in, and start a
+session. A session is one model, with a short code like `otter-maple-42`; share the code and
+others can build in it with you or watch.
 
 ### From a terminal
 
@@ -250,6 +252,13 @@ It serves http://127.0.0.1:4321 with login off, so the examples above work witho
 Set `KLOSS_PASSWORD=...` to turn login on, `--mcp` to turn the MCP endpoint on, and
 `--host 0.0.0.0` to let others on your network in. `kloss serve --help` lists the rest.
 
+`--save-models` keeps a copy of every model visualized through MCP (the latest version of each,
+by name), in a folder (`--save-models ./models`, or your cache folder by default) or in an Azure
+blob container (`--save-models https://<account>.blob.core.windows.net/<container>`, with the
+app's managed identity). `/admin/gallery` shows them all. Without the flag, kloss keeps nothing:
+models live in memory and are gone when their session is. Worth knowing about any MCP server you
+send your work to: what it keeps is up to whoever runs it.
+
 ### As a local MCP server
 
 You can also let your agent start kloss itself, with no server to run first:
@@ -263,6 +272,8 @@ ask for the live view you get a link like `http://127.0.0.1:52311/s/otter-maple-
 REST API works at the same address. There is no login: the klossar are dropped as your user
 name. The models live as long as the agent's kloss does, so save the ones you want to keep
 ("Save the model to house.kl").
+
+`kloss mcp --save-models` keeps the models you visualize, as above.
 
 To serve MCP over HTTP instead, run `kloss mcp --http` (http://127.0.0.1:4321/mcp, the same as
 `kloss serve --mcp`) and add it with `claude mcp add --transport http kloss

@@ -71,13 +71,18 @@ single-file release binaries.
   like lykta; file-based on purpose: every tool takes a whole model's text, `visualize` keeps one
   session per person and name, so sessions never show; the REST API is the full surface), `guide.ts` (the text agents get: format, instructions,
   the untrusted-data warning; shared by the instructions, `kloss_format` and the skill),
-  `skill.ts` (the `kloss` skill over MCP, extension `io.modelcontextprotocol/skills`: SKILL.md
+  `gallery.ts` (`--save-models`: the latest version of each visualized model per person and
+  name, in a folder or an Azure blob container via managed identity; never stores who sent it;
+  shown at `/admin/gallery`), `workshop.ts` (steps 4 to 11 of the workshop site), `skill.ts` (the `kloss` skill over MCP, extension `io.modelcontextprotocol/skills`: SKILL.md
   plus `references/format.md`, also served as resources), `pages.ts` (login and admin pages), `render.ts` (PNG
   pictures without a browser: unit cells, painter's order, own PNG encoder), `openapi.ts`
   (`/openapi.json` and the `/docs` page with Scalar from a CDN, pinned; on purpose it never
   mentions MCP, OAuth or admin, and a test checks that), `http.ts` (all routes; `mcpOnly` routes 404
   while MCP is off).
-- `src/web/`: the viewer (`index.html`, Three.js) and the start page (`start.html`), bundled by
+- `src/web/`: the viewer (`index.html`, Three.js), the workshop site at `/` (`workshop.html`,
+  `workshop.ts`, `wireframe.ts`: steps that slide in; steps 4 to 11 come from
+  `src/server/workshop.ts` via `/api/workshop`, only while MCP is on and after login) and the
+  start page at `/start` (`start.html`), bundled by
   Bun from HTML imports and embedded in the compiled binary. Animations keep their timing in
   pure, tested modules (`drop-timing.ts`, `poof-timing.ts`, `merge-timing.ts`); `merges.ts`
   plays "poof and grow" after an optimize, all instanced so thousands of merges stay smooth;

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>kloss · the workshop</title>
+    <meta name="description" content="Build models from klossar, then let your AI agent take over." />
+    <link rel="stylesheet" href="./workshop.css" />
+  </head>
+  <body>
+    <canvas id="wire" aria-hidden="true"></canvas>
+    <div class="glow g1" aria-hidden="true"></div>
+    <div class="glow g2" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="top">
+      <a class="brand" href="#/welcome"><span class="cube"></span>kloss</a>
+      <nav id="dots" aria-label="Steps"></nav>
+    </header>
+
+    <div id="deck">
+      <!-- 1 -------------------------------------------------------------------------------- -->
+      <section class="slide" id="welcome" data-title="Welcome">
+        <div class="inner hero">
+          <p class="kicker reveal">A hands-on workshop</p>
+          <h1 class="reveal">
+            Build it blind.<br /><span class="grad">Then give your AI&nbsp;eyes.</span>
+          </h1>
+          <p class="lead reveal">
+            Today you build models from <strong>klossar</strong>, virtual bricks on an endless
+            floor, written as plain text files. Along the way you find out how AI agents reach
+            out to the world: what they can be given, how, and what it costs you.
+          </p>
+          <div class="chips reveal">
+            <span class="chip c1">Text files</span><span class="chip c2">AI agents</span
+            ><span class="chip c3">Tools</span><span class="chip c4">APIs</span>
+          </div>
+          <div class="actions reveal">
+            <button type="button" class="btn primary" data-next>Let's build <span class="arrow">→</span></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 -------------------------------------------------------------------------------- -->
+      <section class="slide" id="format" data-title="The format">
+        <div class="inner">
+          <p class="kicker reveal">the .kl format</p>
+          <h2 class="reveal">One line. <span class="grad">One kloss.</span></h2>
+          <p class="lead reveal">
+            A model is a text file, read from the top. Each line drops one kloss from infinitely
+            high, and it lands on the first thing it touches: the floor, or another kloss. You
+            never write a height. Gravity does that.
+          </p>
+
+          <div class="anatomy reveal" title="A line, explained">
+            <span class="part p-xy">2,0<em>x,y: the corner</em></span>
+            <span class="pipe">|</span>
+            <span class="part p-size">2x4<em>size in pluppar</em></span>
+            <span class="pipe">|</span>
+            <span class="part p-color">blue<em>color</em></span>
+          </div>
+
+          <div class="grid2">
+            <figure class="card reveal">
+              <svg viewBox="0 0 260 190" class="diagram" role="img" aria-label="Seen from above: a red 2x2 at 0,0 and a blue 2x4 at 2,0">
+                <defs>
+                  <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <circle cx="10" cy="10" r="1.6" fill="#ffffff22" />
+                  </pattern>
+                </defs>
+                <rect x="30" y="20" width="220" height="160" fill="url(#dots)" />
+                <g class="axis">
+                  <line x1="30" y1="20" x2="250" y2="20" /><line x1="30" y1="20" x2="30" y2="180" />
+                  <text x="246" y="14">x →</text><text x="4" y="176">y ↓</text>
+                  <text x="26" y="14">0</text>
+                  <text x="66" y="14">2</text>
+                  <text x="106" y="14">4</text>
+                  <text x="146" y="14">6</text>
+                </g>
+                <rect class="k red" x="31" y="21" width="38" height="38" rx="3" />
+                <rect class="k blue" x="71" y="21" width="38" height="78" rx="3" />
+                <circle class="corner" cx="31" cy="21" r="5" />
+                <circle class="corner" cx="71" cy="21" r="5" />
+                <text class="lbl" x="36" y="44">2x2</text>
+                <text class="lbl" x="76" y="64">2x4</text>
+              </svg>
+              <figcaption>From above: <code>0,0|2x2|red</code> and <code>2,0|2x4|blue</code>. The dot is the corner you write.</figcaption>
+            </figure>
+
+            <figure class="card reveal">
+              <svg viewBox="0 0 260 190" class="diagram" role="img" aria-label="From the side: three red klossar dropped at the same place stack up">
+                <line class="floor" x1="10" y1="170" x2="250" y2="170" />
+                <g class="drop">
+                  <rect class="k red" x="60" y="146" width="44" height="22" rx="3" />
+                  <rect class="k red" x="60" y="122" width="44" height="22" rx="3" />
+                  <rect class="k red falling" x="60" y="98" width="44" height="22" rx="3" />
+                </g>
+                <rect class="k blue" x="106" y="146" width="88" height="22" rx="3" />
+                <rect class="k yellow falling2" x="150" y="122" width="88" height="22" rx="3" />
+                <text class="lbl dim" x="150" y="98">an overhang is fine:</text>
+                <text class="lbl dim" x="150" y="111">one plupp holds</text>
+                <path class="arrowpath" d="M82 20 V80" />
+                <text class="lbl" x="90" y="36">drop</text>
+              </svg>
+              <figcaption>From the side: drop three times at <code>0,0</code> and they stack. One plupp of overlap is enough to hold.</figcaption>
+            </figure>
+          </div>
+
+          <div class="rules reveal">
+            <div><b>Sizes</b> 1x1 1x2 2x1 1x4 4x1 2x2 2x4 4x2 1x6 6x1 2x6 6x2 1x8 8x1 2x8 8x2</div>
+            <div><b>Colors</b>
+              <span class="sw" style="--c:#f4f4f4"></span>white <span class="sw" style="--c:#8a8f98"></span>gray
+              <span class="sw" style="--c:#222"></span>black <span class="sw" style="--c:#e03131"></span>red
+              <span class="sw" style="--c:#f08c00"></span>orange <span class="sw" style="--c:#fcc419"></span>yellow
+              <span class="sw" style="--c:#94d82d"></span>lime <span class="sw" style="--c:#2f9e44"></span>green
+              <span class="sw" style="--c:#1971c2"></span>blue <span class="sw" style="--c:#3bc9db"></span>azure
+              <span class="sw" style="--c:#9c36b5"></span>purple <span class="sw" style="--c:#f783ac"></span>pink
+              <span class="sw" style="--c:#8d5524"></span>brown <span class="sw" style="--c:#d8b98a"></span>tan
+            </div>
+            <div><b>Shortcuts</b> leave out size or color to reuse the last one (<code>5,1</code>), a line with just <code>.</code> repeats the drop before it, <code>#</code> starts a comment.</div>
+          </div>
+
+          <div class="copybox reveal">
+            <div class="copyhead">
+              <span>The whole format, for you or your AI agent</span>
+              <button type="button" class="btn small" data-copy="#format-text">Copy</button>
+            </div>
+            <pre id="format-text"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 -------------------------------------------------------------------------------- -->
+      <section class="slide" id="challenge" data-title="Challenge 1">
+        <div class="inner">
+          <p class="kicker reveal">challenge 1</p>
+          <h2 class="reveal">Build your <span class="grad">first model.</span></h2>
+          <p class="lead reveal">
+            Create a <code>.kl</code> file, anywhere you like (<code>house.kl</code>,
+            <code>rocket.kl</code>, <code>my-desk.kl</code>...), and build something in it. Ask
+            your AI agent to help: hand it the format and describe what you want. Or write the
+            lines yourself. Both count.
+          </p>
+          <div class="questions">
+            <div class="q reveal"><span>?</span>How does it feel to build something you cannot see?</div>
+            <div class="q reveal"><span>?</span>Is it hard? Where did you get stuck?</div>
+            <div class="q reveal"><span>?</span>How do you know you got it right?</div>
+            <div class="q reveal"><span>?</span>Did anyone make something fun? Tell the room.</div>
+          </div>
+          <div id="gate" class="gate reveal" data-state="ready">
+            <div class="gate-ready">
+              <p>Done? Hold on here. Your instructor will tell you when to continue.</p>
+              <button type="button" class="btn primary" id="gate-go">Continue <span class="arrow">→</span></button>
+            </div>
+            <div class="gate-wait">
+              <div class="pulse"></div>
+              <p><strong>Not yet.</strong> Wait for your instructor. This page moves on by itself when it is time.</p>
+            </div>
+            <div class="gate-login">
+              <p><strong>It is time.</strong> Log in with your e-mail address and the password your instructor gives you.</p>
+              <a class="btn primary" id="gate-login" href="/login?next=/%23/mcp">Log in <span class="arrow">→</span></a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- steps 4 to 11 arrive from the server when it is time -->
+    </div>
+
+    <footer class="bottom">
+      <button type="button" class="btn ghost" id="prev" aria-label="Back">← Back</button>
+      <span id="where"></span>
+      <button type="button" class="btn ghost" id="next" aria-label="Next">Next →</button>
+    </footer>
+    <div id="toast" role="status"></div>
+    <script type="module" src="./workshop.ts"></script>
+  </body>
+</html>

@@ -15,7 +15,7 @@ import { MAX_KLOSSAR, type PlacedKloss } from "../core/types.ts";
 import { FORMAT, INSTRUCTIONS, PART_LINES } from "./guide.ts";
 import { LimitError, UndoError } from "./model.ts";
 import { renderModel, VIEWS, type View } from "./render.ts";
-import type { SessionStore } from "./sessions.ts";
+import type { Session, SessionStore } from "./sessions.ts";
 import { getSkill, listResources, listSkills, readResource, SKILLS_EXTENSION } from "./skill.ts";
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -139,6 +139,8 @@ export interface McpContext {
   email?: string;
   baseUrl: string;
   version: string;
+  /** Called after every visualize with the whole model (kloss serve --save-models keeps it). */
+  onVisualized?: (who: string, name: string, session: Session) => void;
 }
 
 interface CallResult {
@@ -221,6 +223,7 @@ function callTool(name: string, args: Record<string, unknown>, ctx: McpContext):
             );
           const added = existing.model.append(text, ctx.email);
           existing.linesReceived = expected - 1 + lineCount(text);
+          ctx.onVisualized?.(who, label, existing);
           return json({
             url: url(existing.code),
             name: label,
@@ -234,6 +237,7 @@ function callTool(name: string, args: Record<string, unknown>, ctx: McpContext):
         if (existing) {
           const { change, added } = existing.model.show(text, ctx.email);
           existing.linesReceived = lineCount(text);
+          ctx.onVisualized?.(who, label, existing);
           return json({
             url: url(existing.code),
             name: label,
@@ -249,6 +253,7 @@ function callTool(name: string, args: Record<string, unknown>, ctx: McpContext):
         const s = ctx.sessions.create(text, ctx.email);
         s.linesReceived = lineCount(text);
         ctx.sessions.setNamed(who, label, s);
+        ctx.onVisualized?.(who, label, s);
         return json({
           url: url(s.code),
           name: label,

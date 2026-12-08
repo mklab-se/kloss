@@ -13,12 +13,14 @@ import { Auth, tokenSecret } from "../server/auth.ts";
 import { startServer } from "../server/http.ts";
 import { handleMcp, type McpContext, type RpcMessage, toolCallLine } from "../server/mcp.ts";
 import { SessionStore } from "../server/sessions.ts";
-import { buildVersionAsync } from "./serve.ts";
+import { buildVersionAsync, galleryFor } from "./serve.ts";
 
 export interface McpStdioOptions {
   /** Port for the web server; 0 lets the system pick a free one. */
   port: number;
   host: string;
+  /** Keep every visualized model (see ServeOptions.saveModels). */
+  saveModels?: boolean | string;
 }
 
 /**
@@ -92,6 +94,7 @@ export async function runMcpStdio(
   const log = (line: string) => console.error(line);
   const sessions = new SessionStore({ idleMs: 24 * 3_600_000, maxSessions: 100 });
   const version = await buildVersionAsync(env);
+  const gallery = galleryFor(opts.saveModels, env, log);
   const server: Server<undefined> = startServer({
     sessions,
     auth: new Auth({ secret: await tokenSecret(env) }),
@@ -100,12 +103,22 @@ export async function runMcpStdio(
     hostname: opts.host,
     version,
     log,
+    gallery,
   });
   const shownHost = opts.host === "0.0.0.0" ? "localhost" : opts.host;
   const baseUrl = `http://${shownHost}:${server.port}`;
   log(`kloss ${version} speaks MCP on stdio; the 3D view and the REST API are at ${baseUrl}`);
   log(dim("Sessions last as long as this process."));
-  const ctx: McpContext = { sessions, email: whoAmI(), baseUrl, version };
+  if (gallery) log(dim(`Visualized models are saved to ${gallery.store.where}`));
+  const ctx: McpContext = {
+    sessions,
+    email: whoAmI(),
+    baseUrl,
+    version,
+    onVisualized: gallery
+      ? (who, name, s) => void gallery.save(who, name, s.model.text(), s.model.klossar.length)
+      : undefined,
+  };
   await serveLines(
     linesOf(Bun.stdin.stream()),
     ctx,
