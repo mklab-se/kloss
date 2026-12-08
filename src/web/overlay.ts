@@ -19,6 +19,10 @@ export interface Overlay {
   setStatus(s: Status): void;
   setAutoFit(on: boolean): void;
   onAutoFitClick(fn: () => void): void;
+  /** "Drop again": drops the whole model once more, just to watch it form. */
+  onReplayClick(fn: () => void): void;
+  /** Whether there is a model to drop again. */
+  setReplay(enabled: boolean): void;
   toggleHelp(force?: boolean): void;
   setAbout(a: About): void;
   /** Whether the MCP endpoint is on (it is only mentioned while it is). */
@@ -41,6 +45,7 @@ const CONTROLS: [string, string][] = [
   ["+ / -", "Zoom in / out"],
   ["F or F6", "Fit the model, auto-fit on"],
   ["Home, or click the compass", "Back to the start view"],
+  ["R", "Drop the whole model again"],
   ["?", "Show or hide this card"],
 ];
 
@@ -91,6 +96,14 @@ export function createOverlay(root: HTMLElement, code: string): Overlay {
   const fitKnob = el("span", "switch");
   fit.append(fitKnob, el("span", "", "Auto-fit"));
 
+  const replay = el("button", "hud hud-replay");
+  replay.type = "button";
+  replay.title = "Drop the whole model again (R)";
+  replay.append(el("span", "replay-icon", "\u21bb"), el("span", "", "Drop again"));
+  replay.hidden = true;
+  let replayHandler = () => {};
+  replay.addEventListener("click", () => replayHandler());
+
   const helpButton = el("button", "hud hud-help", "?");
   helpButton.type = "button";
   helpButton.title = "Controls";
@@ -126,7 +139,7 @@ export function createOverlay(root: HTMLElement, code: string): Overlay {
   const goneCard = el("div", "gone");
   goneCard.hidden = true;
 
-  root.append(info, fit, helpButton, empty, feed, help, goneCard);
+  root.append(info, fit, replay, helpButton, empty, feed, help, goneCard);
 
   let klossCount = 0;
   let chickenCount = 0;
@@ -163,6 +176,12 @@ export function createOverlay(root: HTMLElement, code: string): Overlay {
     onAutoFitClick(fn) {
       autoFitHandler = fn;
     },
+    onReplayClick(fn) {
+      replayHandler = fn;
+    },
+    setReplay(enabled) {
+      replay.hidden = !enabled;
+    },
     toggleHelp(force) {
       help.hidden = force === undefined ? !help.hidden : !force;
     },
@@ -196,6 +215,9 @@ export function createOverlay(root: HTMLElement, code: string): Overlay {
   helpButton.addEventListener("click", () => overlay.toggleHelp());
   window.addEventListener("keydown", (e) => {
     if (e.key === "?") overlay.toggleHelp();
+    if ((e.key === "r" || e.key === "R") && !e.metaKey && !e.ctrlKey && !replay.hidden) {
+      replayHandler();
+    }
     if (e.key === "Escape") overlay.toggleHelp(false);
   });
   return overlay;

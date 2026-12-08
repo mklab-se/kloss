@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Drop again** in the 3D view (or press R): the floor clears and every kloss drops once
+  more, in building order, so you can watch the model come together. Big models finish in
+  about 12 seconds.
+
 ### Changed
 
 - The workshop's connect step treats the ChatGPT app as what it is now: Codex is built in, so it

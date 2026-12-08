@@ -439,3 +439,33 @@ body {
   font-weight: 600;
   text-decoration: none;
 }
+
+/* "Drop again": bottom right, out of the way of the activity feed in the middle */
+.hud-replay {
+  right: 16px;
+  bottom: 16px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.hud-replay[hidden] {
+  display: none;
+}
+
+.hud-replay .replay-icon {
+  display: inline-block;
+  font-size: 16px;
+  line-height: 1;
+  transition: transform 400ms;
+}
+
+.hud-replay:hover .replay-icon {
+  transform: rotate(-200deg);
+}
+
+/* On a narrow screen the activity lines would run under the Drop again button. */
+@media (max-width: 720px) {
+  .activity {
+    bottom: 68px;
+  }
+}

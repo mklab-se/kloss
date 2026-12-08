@@ -240,11 +240,14 @@ Built for a Mac trackpad, and fine with a mouse:
 | + / - | Zoom in / out |
 | F or F6 | Fit the whole model and turn auto-fit back on |
 | Home | Back to the starting view |
+| R | Drop the whole model again |
 | ? | Show the controls |
 
 The view keeps the whole model in sight (auto-fit) until you move the camera yourself. The
 compass on the floor in the corner shows which way X (red) and Y (green) run; click it to go
-back to the start view. With a mouse, the wheel zooms and right-drag pans.
+back to the start view. With a mouse, the wheel zooms and right-drag pans. **Drop again**
+(bottom right) clears the floor and drops every kloss once more, in building order, just to
+watch the model come together.
 
 ## Run your own kloss
 

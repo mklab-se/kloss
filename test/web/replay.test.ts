@@ -1,0 +1,79 @@
+import { describe, expect, test } from "bun:test";
+import { Scene } from "three";
+import type { PlacedKloss } from "../../src/core/types.ts";
+import { DropQueue } from "../../src/web/drops.ts";
+import { REPLAY_FALL_MS, replaySpreadMs, replayStart } from "../../src/web/replay-timing.ts";
+import type { KlossScene } from "../../src/web/scene.ts";
+
+describe("replay timing", () => {
+  test("a small model drops one kloss at a time, a big one within about 12 seconds", () => {
+    expect(replaySpreadMs(3)).toBe(1200);
+    expect(replaySpreadMs(40)).toBe(4400);
+    expect(replaySpreadMs(2227)).toBe(12_000);
+  });
+
+  test("starts go in order, from 0 to the whole spread", () => {
+    expect(replayStart(0, 1)).toBe(0);
+    expect(replayStart(0, 50)).toBe(0);
+    expect(replayStart(49, 50)).toBe(replaySpreadMs(50));
+    for (let i = 1; i < 50; i++) expect(replayStart(i, 50)).toBeGreaterThan(replayStart(i - 1, 50));
+  });
+});
+
+function fakeView() {
+  const shown: number[] = [];
+  let model: readonly PlacedKloss[] = [];
+  const view = {
+    scene: new Scene(),
+    setModel(klossar: readonly PlacedKloss[], hidden?: ReadonlySet<number>) {
+      model = klossar;
+      shown.length = 0;
+      for (const k of klossar) if (!hidden?.has(k.index)) shown.push(k.index);
+    },
+    reveal(k: PlacedKloss) {
+      shown.push(k.index);
+    },
+    add(k: PlacedKloss) {
+      shown.push(k.index);
+    },
+    requestRender() {},
+  };
+  return { view: view as unknown as KlossScene, shown, model: () => model };
+}
+
+const tower: PlacedKloss[] = [0, 1, 2].map((level) => ({
+  index: level,
+  level,
+  x: 0,
+  y: 0,
+  size: "2x2",
+  color: "red",
+}));
+
+describe("Drop again", () => {
+  test("hides the whole model, then each kloss appears as it lands, in order", () => {
+    const { view, shown, model } = fakeView();
+    const drops = new DropQueue(view);
+    drops.replay(tower, 0);
+    expect(model()).toHaveLength(3);
+    expect(shown).toEqual([]);
+    expect(drops.replaying).toBe(true);
+    expect(drops.replayHidden).toBe(3);
+    let t = 0;
+    while (drops.update(t) && t < 60_000) t += 16;
+    expect(shown).toEqual([0, 1, 2]);
+    expect(drops.replaying).toBe(false);
+    expect(drops.replayHidden).toBe(0);
+    expect(t).toBeLessThan(replaySpreadMs(3) + REPLAY_FALL_MS * 2 + 500);
+  });
+
+  test("a live drop during a replay first puts everything in place", () => {
+    const { view, shown } = fakeView();
+    const drops = new DropQueue(view);
+    drops.replay(tower, 0);
+    drops.update(100);
+    drops.finishReplay();
+    expect([...shown].sort()).toEqual([0, 1, 2]);
+    expect(drops.replaying).toBe(false);
+  });
+});

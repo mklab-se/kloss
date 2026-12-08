@@ -4,7 +4,7 @@
  */
 import { Vector3 } from "three";
 import { SIZES } from "../core/format.ts";
-import { KLOSS_HEIGHT, PLUPP_HEIGHT } from "../core/types.ts";
+import { KLOSS_HEIGHT, PLUPP_HEIGHT, type PlacedKloss } from "../core/types.ts";
 import { apiFetch } from "./api.ts";
 import { CadController } from "./camera.ts";
 import { Chickens } from "./chickens.ts";
@@ -42,6 +42,15 @@ overlay.onAutoFitClick(() => {
 
 const compass = createCompass(overlayRoot, () => camera.home());
 
+/** The model as the server last told it, for "Drop again". */
+let current: PlacedKloss[] = [];
+overlay.onReplayClick(() => {
+  if (!current.length) return;
+  merges.clear();
+  drops.replay(current, performance.now());
+  overlay.activity("Dropping it all again");
+});
+
 function resize(): void {
   view.resize(window.innerWidth, window.innerHeight);
 }
@@ -75,6 +84,7 @@ function start(): void {
   connect(code, {
     onModel(klossar, mcp, note, merged) {
       overlay.setMcp(mcp);
+      current = [...klossar];
       if (note) overlay.activity(note);
       drops.clear();
       camera.clearIncluded();
@@ -89,6 +99,8 @@ function start(): void {
     },
     onDrop(kloss) {
       merges.finish();
+      if (drops.replaying) drops.finishReplay();
+      current.push(kloss);
       drops.push(kloss);
       if (kloss.by) overlay.activity(`${kloss.by} dropped a ${kloss.color} ${kloss.size}`);
       // Auto-fit frames the landing spot right away, so the kloss lands in view.
@@ -106,6 +118,7 @@ function start(): void {
       merges.clear();
       drops.clear();
       camera.clearIncluded();
+      current = [...klossar];
       view.setModel(klossar);
       poofs.add(kloss, performance.now());
       if (kloss.by) overlay.activity(`${kloss.by} took back a ${kloss.color} ${kloss.size}`);
@@ -146,10 +159,12 @@ let shownCount = -1;
 function step(now: number): void {
   // The count follows what has landed, so it ticks up as klossar arrive.
   // while an optimize plays, the klossar still to poof are counted until they go
-  const count = view.count + merges.pendingPoofs(now);
+  // and during "Drop again", only what has landed so far
+  const count = view.count + merges.pendingPoofs(now) - drops.replayHidden;
   if (count !== shownCount) {
     shownCount = count;
     overlay.setCount(shownCount);
+    overlay.setReplay(view.count > 0);
   }
   const dt = Math.min(100, now - last);
   last = now;
