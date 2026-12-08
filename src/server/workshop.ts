@@ -89,7 +89,7 @@ function agents(mcpUrl: string): Agent[] {
     },
     {
       id: "codex",
-      name: "Codex",
+      name: "Codex CLI",
       cloud: `<ol class="steps">
 <li>Add kloss and log in, in a terminal (your browser opens; use your e-mail address and the class password):${copyBlock(`codex mcp add kloss --url ${mcpUrl}\ncodex mcp login kloss`)}</li>
 <li>Start <code>codex</code> in the folder with your model.</li>
@@ -101,14 +101,18 @@ function agents(mcpUrl: string): Agent[] {
     },
     {
       id: "chatgpt",
-      name: "ChatGPT",
+      name: "ChatGPT app",
       cloud: `<ol class="steps">
-<li>In ChatGPT, open <strong>Settings</strong>, then <strong>Apps &amp; Connectors</strong>, <strong>Advanced settings</strong>, and turn on <strong>Developer mode</strong>.</li>
-<li>Create a connector named <code>kloss</code> with this MCP server address and OAuth login:${copyBlock(mcpUrl)}</li>
-<li>Log in with your e-mail address and the class password, then pick kloss in a new chat.</li>
+<li>The ChatGPT app has Codex built in. Open the folder with your model there, so it works in Codex mode and can read and write your files.</li>
+<li>Add kloss as an MCP server, of type HTTP, with this address. The quickest way is the Codex CLI, whose settings the app shares:${copyBlock(`codex mcp add kloss --url ${mcpUrl}\ncodex mcp login kloss`)}</li>
+<li>Log in with your e-mail address and the class password when your browser opens.</li>
 </ol>
-<div class="note">ChatGPT cannot open files on your computer: paste your model into the chat, or attach the file. The menus move around between versions; look for connectors or apps in the settings.</div>`,
-      local: `<div class="note">ChatGPT only connects to MCP servers on the internet, so it cannot start kloss on your computer. Pick <strong>Codex</strong> instead, or go back and choose the cloud.</div>`,
+<div class="note">No Codex CLI? Add the server in the app's settings, under MCP servers (or connectors, with developer mode on). The menus move around between versions.</div>`,
+      local: `<ol class="steps">
+<li>The ChatGPT app has Codex built in. Open the folder with your model there, so it works in Codex mode and can read and write your files.</li>
+<li>Add kloss as a local MCP server that runs <code>kloss mcp</code>. The quickest way is the Codex CLI, whose settings the app shares:${copyBlock("codex mcp add kloss -- kloss mcp")}</li>
+</ol>
+<div class="note">No Codex CLI? Add the server in the app's settings, under MCP servers, with the command <code>kloss mcp</code>. The menus move around between versions.</div>`,
     },
   ];
 }

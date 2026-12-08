@@ -22,8 +22,9 @@ it, step by step, with pages that slide in from the side:
    they meet MCP: a diagram of agent, tools, and a server on their computer or in the cloud.
 5. **Cloud or local.** Each participant picks: your hosted kloss, or `kloss mcp` on their own
    machine. They can switch back at any time.
-6. **Connect.** Steps for Copilot CLI, VS Code, the GitHub Copilot app, Claude Code, Codex and
-   ChatGPT (ChatGPT only for the cloud: it cannot start a local server). Local installs point
+6. **Connect.** Steps for Copilot CLI, VS Code, the GitHub Copilot app, Claude Code, the Codex
+   CLI and the ChatGPT app (which has Codex built in, works on local files in Codex mode, and
+   shares its MCP settings with the Codex CLI). Local installs point
    to GitHub for binaries and source.
 7. **Visualize** the model they built blind. Now they see it.
 8. **Challenge 2: build something impressive**, like a castle, together with the agent.
@@ -64,7 +65,7 @@ that nobody in the room checked what the server they sent their work to keeps.
 - This repository, checked out.
 - For the agent check: [Claude Code](https://claude.com/claude-code) and Bun.
 - Participants need a browser, a terminal with `curl` (and `jq` is handy), and an agent that
-  speaks MCP: GitHub Copilot (CLI, VS Code or the app), Claude Code, Codex or ChatGPT. Those who
+  speaks MCP: GitHub Copilot (CLI, VS Code or the app), Claude Code, the Codex CLI or the ChatGPT app. Those who
   want to run kloss locally install it (Homebrew, Bun or a binary from the latest release); the
   release must be one with the file-based MCP tools (0.5 or later).
 
