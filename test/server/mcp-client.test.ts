@@ -86,3 +86,15 @@ test("over stdio (kloss mcp), the SDK client visualizes a model it can link to",
   expect((await fetch(shown.url)).status).toBe(200);
   await client.close();
 });
+
+test("the SDK client lists the kloss skill's files as resources and reads them", async () => {
+  const { url } = serve();
+  const client = new Client({ name: "test", version: "1.0.0" });
+  await client.connect(new StreamableHTTPClientTransport(url));
+  expect(client.getServerCapabilities()?.resources).toBeDefined();
+  const { resources } = await client.listResources();
+  expect(resources.map((r) => r.uri)).toContain("skill://kloss/SKILL.md");
+  const read = await client.readResource({ uri: "skill://kloss/SKILL.md" });
+  expect((read.contents[0] as { text: string }).text).toStartWith("---\nname: kloss\n");
+  await client.close();
+});

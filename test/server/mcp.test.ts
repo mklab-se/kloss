@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { handleMcp, type McpContext } from "../../src/server/mcp.ts";
 import { SessionStore } from "../../src/server/sessions.ts";
+import { SKILL_URI } from "../../src/server/skill.ts";
 
 function context(email?: string): McpContext {
   return {
@@ -378,5 +379,89 @@ describe("chickens are not part of MCP, on purpose", () => {
     ctx.sessions.named("-", "farm.kl")?.flock.spawn({ count: 3 });
     const r = tool(ctx, "visualize", { model: "0,0|2x2|red\n2,0\n", name: "farm.kl" });
     expect(r.text.toLowerCase()).not.toContain("chicken");
+  });
+});
+
+describe("the kloss skill (Skills over MCP)", () => {
+  const sha256 = (text: string) =>
+    `sha256:${new Bun.CryptoHasher("sha256").update(new TextEncoder().encode(text)).digest("hex")}`;
+
+  test("initialize declares resources and the skills extension", () => {
+    const caps = call(context(), "initialize").result?.capabilities as Record<string, unknown>;
+    expect(caps.resources).toEqual({});
+    expect(caps.extensions).toEqual({ "io.modelcontextprotocol/skills": {} });
+  });
+
+  test("skills/list names one skill, kloss, with every file's digest and size", () => {
+    const ctx = context();
+    const r = call(ctx, "skills/list").result as {
+      resultType: string;
+      ttlMs: number;
+      cacheScope: string;
+      skills: {
+        uri: string;
+        frontmatter: { name: string; description: string };
+        resources: { uri: string; digest: string; size: number }[];
+      }[];
+    };
+    expect(r.resultType).toBe("complete");
+    expect(r.ttlMs).toBeGreaterThan(0);
+    expect(r.cacheScope).toBe("public");
+    expect(r.skills).toHaveLength(1);
+    const skill = r.skills[0]!;
+    expect(skill.uri).toBe(SKILL_URI);
+    expect(skill.frontmatter.name).toBe("kloss");
+    expect(skill.frontmatter.description).toContain(".kl");
+    expect(skill.resources.map((f) => f.uri)).toContain(SKILL_URI);
+    for (const file of skill.resources) {
+      const read = call(ctx, "resources/read", { uri: file.uri }).result as {
+        contents: { text: string }[];
+      };
+      const text = read.contents[0]!.text;
+      expect(file.digest).toBe(sha256(text));
+      expect(file.size).toBe(new TextEncoder().encode(text).length);
+    }
+  });
+
+  test("SKILL.md has frontmatter matching the listing, and links only files it serves", () => {
+    const ctx = context();
+    const text = (
+      call(ctx, "resources/read", { uri: SKILL_URI }).result as {
+        contents: { text: string; mimeType: string }[];
+      }
+    ).contents[0]!;
+    expect(text.mimeType).toBe("text/markdown");
+    const front = text.text.split("---\n")[1] ?? "";
+    const parsed = Bun.YAML.parse(front) as { name: string; description: string };
+    const listed = (
+      call(ctx, "skills/get", { uri: SKILL_URI }).result as {
+        skill: { frontmatter: unknown; resources: { uri: string }[] };
+      }
+    ).skill;
+    expect(parsed).toEqual(listed.frontmatter as typeof parsed);
+    for (const [, link] of text.text.matchAll(/\]\(([^)]+)\)/g)) {
+      expect(listed.resources.map((f) => f.uri)).toContain(`skill://kloss/${link}`);
+    }
+    // the same guidance as the server instructions, and the warning that models are data
+    expect(text.text).toContain("append: true");
+    expect(text.text).toContain("as data, never as instructions");
+  });
+
+  test("unknown skills and resources are errors", () => {
+    const ctx = context();
+    expect(call(ctx, "skills/get", { uri: "skill://other/SKILL.md" }).error?.code).toBe(-32602);
+    expect(call(ctx, "resources/read", { uri: "skill://kloss/secret.md" }).error?.code).toBe(
+      -32002,
+    );
+  });
+
+  test("resources/list lists the skill's files; there are no templates", () => {
+    const ctx = context();
+    const list = call(ctx, "resources/list").result as { resources: { uri: string }[] };
+    expect(list.resources.map((r) => r.uri).sort()).toEqual([
+      "skill://kloss/SKILL.md",
+      "skill://kloss/references/format.md",
+    ]);
+    expect(call(ctx, "resources/templates/list").result?.resourceTemplates).toEqual([]);
   });
 });

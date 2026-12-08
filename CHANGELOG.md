@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A kloss skill over MCP.** The server offers a `kloss` skill with the Skills over MCP extension
+  (`skills/list`, `skills/get`): how to work with `.kl` files through kloss, tips for building
+  strong models, and the format as a reference file. Its files are plain MCP resources too
+  (`skill://kloss/SKILL.md`), for clients that show resources but not skills yet.
 - `just warm-up` and `just keep-warm`: wake kloss on Azure before a class, and keep it awake
   (and its sessions alive) until Ctrl-C. `just password` and `just admin-password` show the
   passwords from the azd environment.

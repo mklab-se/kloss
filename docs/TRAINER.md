@@ -269,6 +269,11 @@ The risks, all visible in this class:
   (`--allow-all-mcp-server-instructions` turns that on for all). Without them, an agent saw only
   the tool descriptions, and did not send a big file in parts. That is a safety choice: the
   instructions are text from someone else's server, written to steer your agent.
+- **Servers can ship skills too.** kloss offers a `kloss` skill over MCP (the Skills over MCP
+  extension, `skills/list`), with the same guidance plus building tips, and its files as
+  resources. In late 2026 few hosts load MCP skills yet (VS Code Copilot shows the resources, not
+  the skill). The question is the same as for instructions: who decides when a server's text
+  becomes part of your agent's prompt? A skill is that text, packaged to be loaded on demand.
 - **It reaches your computer.** "Optimize castle.kl" wrote the server's answer into a file on the
   participant's disk, through the agent's own tools. Combine a remote server with local file or
   shell access and the boundary gets thin.

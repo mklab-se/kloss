@@ -69,7 +69,10 @@ single-file release binaries.
   `session-code.ts`, `auth.ts` (password check, HMAC-signed tokens, login slow-down, OAuth
   helpers: client ids and codes are signed, not stored), `mcp.ts` (hand-written JSON-RPC tools,
   like lykta; file-based on purpose: every tool takes a whole model's text, `visualize` keeps one
-  session per person and name, so sessions never show; the REST API is the full surface), `pages.ts` (login and admin pages), `render.ts` (PNG
+  session per person and name, so sessions never show; the REST API is the full surface), `guide.ts` (the text agents get: format, instructions,
+  the untrusted-data warning; shared by the instructions, `kloss_format` and the skill),
+  `skill.ts` (the `kloss` skill over MCP, extension `io.modelcontextprotocol/skills`: SKILL.md
+  plus `references/format.md`, also served as resources), `pages.ts` (login and admin pages), `render.ts` (PNG
   pictures without a browser: unit cells, painter's order, own PNG encoder), `openapi.ts`
   (`/openapi.json` and the `/docs` page with Scalar from a CDN, pinned; on purpose it never
   mentions MCP, OAuth or admin, and a test checks that), `http.ts` (all routes; `mcpOnly` routes 404

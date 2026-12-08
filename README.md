@@ -121,6 +121,11 @@ The tools:
 | `optimize` | Returns the model with fewer, bigger klossar that look and stand exactly the same |
 | `kloss_format` | The `.kl` format, for the agent to read before it writes a model |
 
+kloss also offers a **skill** over MCP (the Skills over MCP extension): `kloss`, with how to work
+with `.kl` files through these tools, tips for building strong models, and the format. Clients
+that support skills can load it when you work on a model; others may show its files as MCP
+resources (`skill://kloss/SKILL.md`) that you can add to the chat.
+
 Every tool takes the model as text: your file is sent to the kloss server when you use them.
 A big file (more than 500 lines) goes in parts, which the agent sends one after another with
 `visualize` and `append`; after that, `render`, `check` and `optimize` use it by its name. Every call is made as you, with your e-mail address. The REST API can do more than the
