@@ -11,9 +11,9 @@
 <!-- "What's new" callout: keep it right after the badges and refresh it on every minor/major
      release (version and a one-line summary of the headline changes). Only link CHANGELOG.md. -->
 <p align="center">
-  <strong>kloss 0.3</strong> is here: build together in shared sessions, log in with your own
-  e-mail address, let your AI agent build for you over MCP, and get a picture or a slimmer
-  version of any model in one call.<br>
+  <strong>kloss 0.4</strong> is here: run it as a local MCP server with <code>kloss mcp</code>,
+  build with long 6 and 8 pluppar klossar, watch optimizing happen with poof and grow, and let
+  chickens loose in your models.<br>
   <a href="CHANGELOG.md"><strong>What's new</strong></a>
 </p>
 

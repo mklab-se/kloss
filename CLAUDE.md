@@ -15,10 +15,12 @@ enough joint. The **floor** is endless and covered in pluppar. A kloss not held 
 another kloss falls, tumbles and is removed (this comes with removal; with drop-only building every
 kloss is always supported).
 
-Status (0.3): `kloss serve` serves many **sessions** (models in memory, each with a short code
+Status (0.4): `kloss serve` serves many **sessions** (models in memory, each with a short code
 like `otter-maple-42`), a live 3D viewer at `/s/<code>`, a REST API, optional **login** (any
 e-mail + `KLOSS_PASSWORD`; kloss is its own small OAuth server), and an **MCP endpoint** that the
-host turns on at runtime from `/admin` and that leaves no trace while off. Hosted on Azure with
+host turns on at runtime from `/admin` and that leaves no trace while off. `kloss mcp` runs it as a
+local stdio MCP server instead, with its own web server for the viewer. Chickens roam the models,
+spawned only through REST. Hosted on Azure with
 `azd up` / `azd down` only (no deploy pipeline). The point is teaching what MCP is: participants
 use the REST API first, then the host turns MCP on. Designs: `docs/superpowers/specs/`
 (`2026-11-17-kloss-viewer-design.md`, `2026-11-19-kloss-sessions-auth-mcp-design.md`). On npm the

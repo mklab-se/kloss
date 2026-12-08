@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
 ### Added
 
 - **`kloss mcp`:** kloss as a local MCP server that your agent starts itself
@@ -30,8 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Optimizing is far faster:** 10,000 klossar now take milliseconds instead of many seconds
-  (the castle: 6 ms instead of 0.6 s), so a big optimize never holds up the server. The result
-  is just as good: the castle still optimizes to 1,974 klossar.
+  (the castle: 6 ms instead of 0.6 s), so a big optimize never holds up the server. With the
+  long sizes it also gets further: the castle goes from 2,227 klossar to 1,224 (it was 1,974).
 
 ## [0.3.0] - 2026-11-19
 
@@ -157,7 +159,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial release, scaffolded from bun-templ: claims the `kloss` name on npm
   (`@mklab-se/kloss`), GitHub Releases and Homebrew. Building with bricks comes next.
 
-[Unreleased]: https://github.com/mklab-se/kloss/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/mklab-se/kloss/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/mklab-se/kloss/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/mklab-se/kloss/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/mklab-se/kloss/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/mklab-se/kloss/compare/v0.1.0...v0.2.0

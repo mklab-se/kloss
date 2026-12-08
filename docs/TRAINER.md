@@ -91,7 +91,7 @@ can still switch it at runtime either way.
 ### Check it
 
 - `https://<address>/healthz` is public and shows the version and that login is on
-  (`0.3.0+3f2a1c9` for a commit after a release, `-dirty` for uncommitted changes).
+  (`0.4.0+3f2a1c9` for a commit after a release, `-dirty` for uncommitted changes).
 - Log in on the start page with any e-mail address and the class password, start a session and
   drop a kloss with the command the empty session shows you.
 - `https://<address>/mcp` answers `404` while MCP is off.

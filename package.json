@@ -1,6 +1,6 @@
 {
   "name": "@mklab-se/kloss",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Build models from virtual bricks, by hand or through MCP",
   "keywords": [
     "bricks",
@@ -49,9 +49,9 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.10",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.4.5",
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2"
   }
