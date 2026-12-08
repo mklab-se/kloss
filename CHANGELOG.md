@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
 ### Changed
 
 - **The MCP server is made for working on model files.** Your `.kl` files are the models, edited
@@ -201,7 +203,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial release, scaffolded from bun-templ: claims the `kloss` name on npm
   (`@mklab-se/kloss`), GitHub Releases and Homebrew. Building with bricks comes next.
 
-[Unreleased]: https://github.com/mklab-se/kloss/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/mklab-se/kloss/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/mklab-se/kloss/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/mklab-se/kloss/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/mklab-se/kloss/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/mklab-se/kloss/compare/v0.2.0...v0.2.1

@@ -11,9 +11,9 @@
 <!-- "What's new" callout: keep it right after the badges and refresh it on every minor/major
      release (version and a one-line summary of the headline changes). Only link CHANGELOG.md. -->
 <p align="center">
-  <strong>kloss 0.4</strong> is here: run it as a local MCP server with <code>kloss mcp</code>,
-  build with long 6 and 8 pluppar klossar, watch optimizing happen with poof and grow, and let
-  chickens loose in your models.<br>
+  <strong>kloss 0.5</strong> is here: an MCP server made for your model files (visualize, render,
+  check, optimize, big files in parts, and a skill), a guided workshop on the home page, and
+  <code>--save-models</code> with a gallery.<br>
   <a href="CHANGELOG.md"><strong>What's new</strong></a>
 </p>
 
