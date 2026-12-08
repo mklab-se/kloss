@@ -96,6 +96,8 @@ single-file release binaries.
 - `src/config.ts`: YAML config in `configDir()/config.yaml` via the built-in `Bun.YAML`.
 - `src/update.ts`: checks the npm registry for a newer version, caches the answer for 24 h in
   `cacheDir()`, never throws. Disabled by `-q` or the `<TOOL>_NO_UPDATE_CHECK` env var.
+- `scripts/warm-up.ts` (`just warm-up`, `just keep-warm`): pings `/healthz` on the Azure app so
+  it does not sleep (and wipe its sessions) during a class.
 - `scripts/sbom.ts`: CycloneDX 1.5 SBOM per release target (Bun runtime + production deps from
   `bun.lock`).
 - `test/`: `bun test` suites. Keep logic in pure functions with injectable inputs (env, clock,

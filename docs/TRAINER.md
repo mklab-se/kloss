@@ -139,6 +139,19 @@ and the MCP switch goes back to how the app starts (off, unless `KLOSS_MCP` is s
 survive. A class that is building keeps it awake; if there is a long break, expect to start new
 sessions and, if MCP was on, to switch it on again.
 
+To avoid both, keep it awake from your own machine (needs [`just`](https://just.systems)), in
+the repository folder:
+
+```sh
+just warm-up      # wake it before the class (a cold start takes up to a minute)
+just keep-warm    # wake it and ping /healthz every 2 minutes until Ctrl-C
+```
+
+Start `just keep-warm` in a terminal before the class and stop it when the class is over. It
+uses `KLOSS_URL` from the azd environment; give another address as an argument
+(`just keep-warm https://kloss.example.com`). The pings only call `/healthz`, so they cost
+nothing and do not show in the MCP log.
+
 ## During the class
 
 A flow that works, about 90 minutes:
