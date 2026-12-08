@@ -63,10 +63,12 @@ The first `azd up` generates three secrets and keeps them in the azd environment
 Read them, and the address, from the repository folder:
 
 ```sh
+just password          # the class password
+just admin-password    # yours, for /admin
 azd env get-value KLOSS_URL
-azd env get-value KLOSS_PASSWORD
-azd env get-value KLOSS_ADMIN_PASSWORD
 ```
+
+(`just password` is `azd env get-value KLOSS_PASSWORD`, and works without `just` too.)
 
 To choose your own class password, or a new one for the next class, set it and deploy:
 

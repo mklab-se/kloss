@@ -22,7 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `just warm-up` and `just keep-warm`: wake kloss on Azure before a class, and keep it awake
-  (and its sessions alive) until Ctrl-C.
+  (and its sessions alive) until Ctrl-C. `just password` and `just admin-password` show the
+  passwords from the azd environment.
 - `examples/house.kl` and `examples/car.kl`, small models to start from.
 
 - **An address of your own on Azure:** `azd env set KLOSS_DOMAIN kloss.example.com` serves kloss
