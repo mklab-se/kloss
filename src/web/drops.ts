@@ -1,6 +1,8 @@
 /**
- * The drop animation: klossar fall from the sky one after another, land with a small squash, and
- * leave a fading ring. The queue speeds up as it grows (see drop-timing.ts).
+ * The drop animation: klossar fall from the sky, land with a small squash, and leave a fading
+ * ring. A few drops fall one after another, speeding up as the queue grows (see drop-timing.ts).
+ * A burst (a big model sent in parts, or Drop again) is scheduled instead, many in the air at
+ * once, so it is done within seconds however many klossar it holds (see replay-timing.ts).
  */
 import { DoubleSide, Mesh, MeshBasicMaterial, RingGeometry } from "three";
 import { SIZES } from "../core/format.ts";
@@ -13,6 +15,10 @@ import type { KlossScene } from "./scene.ts";
 
 const FALL_HEIGHT = 30;
 const RING_MS = 450;
+/** From this many waiting drops on, they join the schedule instead of falling one by one. */
+const BURST = 8;
+/** Up to this many scheduled drops, each lands with a ring. */
+const RING_LIMIT = 400;
 
 interface Falling {
   kloss: PlacedKloss;
@@ -23,6 +29,15 @@ interface Falling {
   landed: boolean;
   /** Part of a replay: the kloss is already in the model, hidden until it lands. */
   replay?: boolean;
+  ring: boolean;
+}
+
+interface Scheduled {
+  kloss: PlacedKloss;
+  /** When it starts falling (ms, performance.now()). */
+  at: number;
+  /** Part of a replay (already in the model, hidden) rather than a new drop. */
+  replay: boolean;
 }
 
 interface Ring {
@@ -36,9 +51,9 @@ export class DropQueue {
   private readonly active: Falling[] = [];
   private readonly rings: Ring[] = [];
   private readonly ringGeometry = new RingGeometry(0.8, 1, 48);
-  /** A replay's klossar still to start falling, with when (ms, performance.now()). */
-  private scheduled: { kloss: PlacedKloss; at: number }[] = [];
-  private replayRings = true;
+  /** Klossar still to start falling, in order, with when. */
+  private scheduled: Scheduled[] = [];
+  private scheduledRings = true;
 
   constructor(private readonly view: KlossScene) {}
 
@@ -64,11 +79,14 @@ export class DropQueue {
 
   /** How many klossar of a replay have not landed yet (they are in the model, but hidden). */
   get replayHidden(): number {
-    return this.scheduled.length + this.active.filter((f) => f.replay && !f.landed).length;
+    return (
+      this.scheduled.filter((s) => s.replay).length +
+      this.active.filter((f) => f.replay && !f.landed).length
+    );
   }
 
   get replaying(): boolean {
-    return this.scheduled.length > 0 || this.active.some((f) => f.replay);
+    return this.scheduled.some((s) => s.replay) || this.active.some((f) => f.replay);
   }
 
   /**
@@ -79,24 +97,20 @@ export class DropQueue {
     this.clear();
     const ordered = [...klossar].sort((a, b) => a.index - b.index);
     this.view.setModel(ordered, new Set(ordered.map((k) => k.index)));
-    this.replayRings = ordered.length <= 400;
-    this.scheduled = ordered.map((kloss, i) => ({
-      kloss,
-      at: now + replayStart(i, ordered.length),
-    }));
+    this.scheduled = ordered.map((kloss) => ({ kloss, at: now, replay: true }));
+    this.reschedule(now);
   }
 
-  /** Ends a replay at once: everything still in the air or waiting is in place. */
-  finishReplay(): void {
-    for (const s of this.scheduled) this.view.reveal(s.kloss);
-    this.scheduled = [];
-    for (let i = this.active.length - 1; i >= 0; i--) {
-      const f = this.active[i];
-      if (!f?.replay) continue;
-      this.view.scene.remove(f.mesh);
-      this.active.splice(i, 1);
-      this.view.reveal(f.kloss);
-    }
+  /**
+   * Spreads everything not yet falling evenly from now, as one burst: a part that arrives while
+   * the last one still drops makes the whole rest faster, so the view never falls far behind.
+   */
+  private reschedule(now: number): void {
+    const n = this.scheduled.length;
+    this.scheduledRings = n <= RING_LIMIT;
+    this.scheduled.forEach((s, i) => {
+      s.at = now + replayStart(i, n);
+    });
   }
 
   clear(): void {
@@ -126,7 +140,7 @@ export class DropQueue {
     mesh.receiveShadow = true;
     mesh.position.set(k.x, k.level * KLOSS_HEIGHT + FALL_HEIGHT, k.y);
     this.view.scene.add(mesh);
-    this.active.push({ kloss: k, mesh, start: now, ...timing, landed: false });
+    this.active.push({ kloss: k, mesh, start: now, ...timing, landed: false, ring: true });
   }
 
   private ring(k: PlacedKloss, now: number): void {
@@ -149,12 +163,13 @@ export class DropQueue {
 
   /** Advances the animation. Returns true while anything is moving. */
   update(now: number): boolean {
-    // Above the snap limit, the oldest waiting drops go straight into place.
-    while (this.waiting.length > 200) {
-      const k = this.waiting.shift();
-      if (k) this.view.add(k);
+    // A burst joins the schedule (and so does anything after it, to keep the order).
+    if (this.waiting.length >= BURST || (this.waiting.length > 0 && this.scheduled.length > 0)) {
+      for (const kloss of this.waiting) this.scheduled.push({ kloss, at: now, replay: false });
+      this.waiting.length = 0;
+      this.reschedule(now);
     }
-    // A replay's klossar start on their schedule, many in the air at once.
+    // Scheduled klossar start on time, many in the air at once.
     while (this.scheduled.length > 0 && (this.scheduled[0]?.at ?? Infinity) <= now) {
       const s = this.scheduled.shift();
       if (!s) break;
@@ -172,11 +187,12 @@ export class DropQueue {
         fallMs: REPLAY_FALL_MS,
         settleMs,
         landed: false,
-        replay: true,
+        replay: s.replay,
+        ring: this.scheduledRings,
       });
     }
     // The next drop starts once the current one has landed (its settle overlaps).
-    if (this.waiting.length > 0 && !this.replaying && this.active.every((f) => f.landed)) {
+    if (this.waiting.length > 0 && this.active.every((f) => f.landed)) {
       this.startNext(now);
     }
 
@@ -193,7 +209,7 @@ export class DropQueue {
       }
       if (!f.landed) {
         f.landed = true;
-        if (!f.replay || this.replayRings) this.ring(f.kloss, now);
+        if (f.ring) this.ring(f.kloss, now);
       }
       const q = Math.min(1, (t - f.fallMs) / Math.max(1, f.settleMs));
       const squash = Math.sin(Math.PI * q) * (1 - q);

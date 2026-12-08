@@ -67,13 +67,40 @@ describe("Drop again", () => {
     expect(t).toBeLessThan(replaySpreadMs(3) + REPLAY_FALL_MS * 2 + 500);
   });
 
-  test("a live drop during a replay first puts everything in place", () => {
+  test("a big burst of drops (a model sent in parts) is done within seconds", () => {
+    const { view, shown } = fakeView();
+    const drops = new DropQueue(view);
+    const many = Array.from(
+      { length: 500 },
+      (_, i) => ({ ...tower[0], index: i, level: i }) as PlacedKloss,
+    );
+    for (const k of many) drops.push(k);
+    let t = 0;
+    while (drops.update(t) && t < 600_000) t += 16;
+    expect(shown).toEqual(many.map((k) => k.index));
+    expect(t).toBeLessThan(replaySpreadMs(500) + REPLAY_FALL_MS * 2 + 500);
+  });
+
+  test("drops during a replay keep the replay going and land after it, in order", () => {
     const { view, shown } = fakeView();
     const drops = new DropQueue(view);
     drops.replay(tower, 0);
-    drops.update(100);
-    drops.finishReplay();
-    expect([...shown].sort()).toEqual([0, 1, 2]);
-    expect(drops.replaying).toBe(false);
+    let t = 0;
+    for (; t < 300; t += 16) drops.update(t);
+    const more = [3, 4].map((i) => ({ ...tower[0], index: i, level: i }) as PlacedKloss);
+    for (const k of more) drops.push(k);
+    expect(drops.replaying).toBe(true);
+    while (drops.update(t) && t < 60_000) t += 16;
+    expect(shown).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  test("a single drop still falls on its own", () => {
+    const { view, shown } = fakeView();
+    const drops = new DropQueue(view);
+    drops.push(tower[0] as PlacedKloss);
+    let t = 0;
+    while (drops.update(t) && t < 60_000) t += 16;
+    expect(shown).toEqual([0]);
+    expect(t).toBeLessThan(1_500);
   });
 });

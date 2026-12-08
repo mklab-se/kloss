@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   about 12 seconds.
 - Opening a model in the 3D view drops it in the same way, instead of showing it all at once.
 
+### Fixed
+
+- A big model visualized in parts (as agents send files of more than 500 lines) took minutes to
+  appear, because the view dropped every kloss of every part one after another. A burst of drops
+  now falls many at a time, like Drop again, and the view stays within seconds of the model.
+
 ### Changed
 
 - The workshop's connect step treats the ChatGPT app as what it is now: Codex is built in, so it

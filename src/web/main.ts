@@ -103,7 +103,6 @@ function start(): void {
     },
     onDrop(kloss) {
       merges.finish();
-      if (drops.replaying) drops.finishReplay();
       current.push(kloss);
       drops.push(kloss);
       if (kloss.by) overlay.activity(`${kloss.by} dropped a ${kloss.color} ${kloss.size}`);
