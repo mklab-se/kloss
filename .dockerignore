@@ -8,5 +8,5 @@ dist
 docs
 media
 test
-examples
 *.kl
+!examples/castle.kl

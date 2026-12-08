@@ -10,7 +10,7 @@ WORKDIR /src
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production --ignore-scripts
 COPY src ./src
-COPY examples ./examples
+COPY examples/castle.kl ./examples/castle.kl
 COPY tsconfig.json ./
 RUN bun build src/cli.ts --compile --minify --sourcemap --target=bun-linux-x64 --outfile /out/kloss
 COPY build-info.tx[t] /out/
