@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clearer VS Code steps, on the site and in the README: where to click, and that "Enter Server
   ID" asks for the name (`kloss`). Participants who added kloss with Copilot CLI are told it is
   already there, so they don't add it twice.
+  And what to do when VS Code says "mcpServers: Required".
 
 ## [0.5.0] - 2026-12-08
 

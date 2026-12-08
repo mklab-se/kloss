@@ -58,7 +58,8 @@ function agents(mcpUrl: string): Agent[] {
 <li>kloss shows up in the list. If it says <strong>Sign In</strong> or asks to <strong>Authenticate</strong>, do so: your browser opens, and you log in with your e-mail address and the class password.</li>
 <li>Open Copilot Chat in <strong>Agent</strong> mode, with the folder of your model open, and check under tools that kloss is on.</li>
 </ol>
-<div class="note">Already added kloss with Copilot CLI or the Copilot app? Then it is in the list already (under <strong>User</strong>, from <code>~/.copilot/mcp-config.json</code>): skip to the last two steps. Adding it twice gives your agent every tool twice.</div>`,
+<div class="note">Already added kloss with Copilot CLI or the Copilot app? Then it is in the list already (under <strong>User</strong>, from <code>~/.copilot/mcp-config.json</code>): skip to the last two steps. Adding it twice gives your agent every tool twice.</div>
+<div class="note">VS Code says <em>Failed to read configuration from ~/.copilot/mcp-config.json: mcpServers: Required</em>? That file is empty or has no servers section, often after an earlier try. Open it, make it contain the line below, save, and add kloss again.${copyBlock('{ "mcpServers": {} }')}</div>`,
       local: `<ol class="steps">
 <li>Open the Command Palette (<code>⇧⌘P</code> on a Mac, <code>Ctrl+Shift+P</code> elsewhere) and run <strong>Chat: Open Customizations</strong>. Select <strong>MCP Servers</strong> on the left.</li>
 <li>Click <strong>+</strong> on the <strong>User</strong> row (so kloss works in every folder, not just this one).</li>
@@ -66,7 +67,8 @@ function agents(mcpUrl: string): Agent[] {
 <li>When it asks <strong>Enter Server ID</strong>, it means the name: replace the suggested <code>my-mcp-server-…</code> with <code>kloss</code> and press Enter.${copyBlock("kloss")}</li>
 <li>Open Copilot Chat in <strong>Agent</strong> mode, with the folder of your model open, and check under tools that kloss is on.</li>
 </ol>
-<div class="note">Already added kloss with Copilot CLI or the Copilot app? Then it is in the list already (under <strong>User</strong>, from <code>~/.copilot/mcp-config.json</code>): skip to the last step. Adding it twice gives your agent every tool twice.</div>`,
+<div class="note">Already added kloss with Copilot CLI or the Copilot app? Then it is in the list already (under <strong>User</strong>, from <code>~/.copilot/mcp-config.json</code>): skip to the last step. Adding it twice gives your agent every tool twice.</div>
+<div class="note">VS Code says <em>Failed to read configuration from ~/.copilot/mcp-config.json: mcpServers: Required</em>? That file is empty or has no servers section, often after an earlier try. Open it, make it contain the line below, save, and add kloss again.${copyBlock('{ "mcpServers": {} }')}</div>`,
     },
     {
       id: "copilot-app",
