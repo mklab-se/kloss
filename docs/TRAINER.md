@@ -166,17 +166,25 @@ A flow that works, about 90 minutes:
    moment, and the server log says so (`MCP endpoint turned on from /admin`).
 4. **With an agent (25 min).** Participants work the way they would with their own models: a
    folder with `.kl` files (hand out `examples/house.kl`, `car.kl` and `castle.kl`), opened in
-   their editor with GitHub Copilot (or another agent). They connect kloss:
+   their editor with GitHub Copilot (or another agent). They connect kloss in whichever
+   Copilot they use (the README has the steps):
 
-   ```sh
-   copilot mcp add --transport http kloss https://<address>/mcp
-   ```
+   - **Copilot CLI:** `copilot mcp add --transport http kloss https://<address>/mcp`
+   - **VS Code:** **Chat: Open Customizations**, **MCP Servers**, **Add Server** (+), **HTTP**,
+     the URL, name `kloss`, saved as **Copilot Global**.
+   - **The GitHub Copilot app:** **Customize**, MCP servers, the same URL.
 
-   (in VS Code: "MCP: Add Server", HTTP, the same URL). The agent opens the kloss login page;
-   they log in as before. Then, about their files: "Visualize house.kl", "Check castle.kl",
-   "Render car.kl from the top", "Add a chimney to house.kl and show it again", "Optimize
-   castle.kl". The files stay the truth: the agent edits them, and kloss only shows, checks and
-   improves what it is sent.
+   Copilot CLI and VS Code's Copilot Global share `~/.copilot/mcp-config.json`, so one setup
+   covers both. Try the app's steps yourself before the class: they are the least documented.
+   On Copilot Business or Enterprise, an organization policy can block MCP servers or the app;
+   ask participants to check before the day if they can.
+
+   The agent opens the kloss login page; they log in as before. Then, about their files:
+   "Visualize house.kl", "Check car.kl", "Render car.kl from the top", "Add a chimney to
+   house.kl and show it again", "Optimize car.kl". The files stay the truth: the agent edits
+   them, and kloss only shows, checks and improves what it is sent. End with "Check castle.kl":
+   at 2,227 lines the agent may not manage to send it, which leads straight into the talking
+   point about remote servers and your files.
 5. **Chickens (5 min).** Ask the agents to let some chickens loose in their model. They can't:
    there is no MCP tool for it. Then show `POST …/chickens` in `/docs` and let everyone
    spawn a few with `curl`. Watch them roam on the projector, and drop a kloss on one.

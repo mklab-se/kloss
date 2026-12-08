@@ -73,14 +73,35 @@ others). You keep your models as `.kl` files, next to the rest of your work, and
 hand or with the agent. kloss is the service the agent hands a model to when you want to see,
 check or improve it. When the server has MCP turned on, add it:
 
+**GitHub Copilot CLI**, from a terminal:
+
 ```sh
-copilot mcp add --transport http kloss https://your-kloss.example/mcp      # GitHub Copilot CLI
-claude mcp add --transport http kloss https://your-kloss.example/mcp       # Claude Code
+copilot mcp add --transport http kloss https://your-kloss.example/mcp
 ```
 
-In VS Code, add the same URL as an HTTP server in `.vscode/mcp.json` (or with "MCP: Add
-Server"). The first time it is used, the agent opens kloss's login page in your browser; log in
-as above and the agent takes it from there. Then just talk to it about your files:
+**Visual Studio Code** with Copilot: run **Chat: Open Customizations**, select **MCP Servers**,
+then **Add Server** (**+**), choose **HTTP**, enter the URL above and the name `kloss`, and save
+it as **Copilot Global**. (**MCP: Add Server** in the Command Palette starts the same steps.)
+
+**The GitHub Copilot app**: add it under **Customize**, MCP servers, with the same URL.
+
+Copilot CLI and VS Code's **Copilot Global** servers share one file,
+`~/.copilot/mcp-config.json`, so adding kloss in one makes it show up in the other (the app is
+built on Copilot CLI too). You can also write the file yourself:
+
+```json
+{
+  "mcpServers": {
+    "kloss": { "type": "http", "url": "https://your-kloss.example/mcp", "tools": ["*"] }
+  }
+}
+```
+
+**Claude Code**: `claude mcp add --transport http kloss https://your-kloss.example/mcp`.
+
+The first time a tool is used, the agent opens kloss's login page in your browser (in VS Code,
+use **Authenticate** on the server if it asks); log in as above and the agent takes it from
+there. Then just talk to it about your files:
 
 - "Visualize house.kl": you get a link to the live 3D view. Ask again after a change and the
   same view updates; klossar added at the end of the file fall into place.
