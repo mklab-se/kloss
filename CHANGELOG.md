@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **An address of your own on Azure:** `azd env set KLOSS_DOMAIN kloss.example.com` serves kloss
+  under your own host name, with a free certificate from Azure (two DNS records first; see
+  docs/TRAINER.md).
+
 ## [0.4.0] - 2026-12-08
 
 ### Added

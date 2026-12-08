@@ -12,6 +12,8 @@ param klossAdminPassword string
 param klossTokenSecret string
 param sessionIdle string
 param mcpOnStart bool
+@description('A host name of our own (empty: only the default address).')
+param domain string = ''
 
 var token = toLower(uniqueString(subscription().id, resourceGroup().id, environmentName))
 var appName = 'ca-kloss-${environmentName}'
@@ -53,7 +55,7 @@ resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
+resource environment 'Microsoft.App/managedEnvironments@2026-07-01' = {
   name: 'cae-kloss-${token}'
   location: location
   tags: tags
@@ -79,7 +81,7 @@ var secretEnv = concat(
   empty(klossTokenSecret) ? [] : [{ name: 'KLOSS_TOKEN_SECRET', secretRef: 'kloss-token-secret' }]
 )
 
-resource app 'Microsoft.App/containerApps@2024-03-01' = {
+resource app 'Microsoft.App/containerApps@2026-07-01' = {
   name: appName
   location: location
   tags: union(tags, { 'azd-service-name': 'kloss' })
@@ -98,6 +100,14 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: 8080
         transport: 'auto'
         allowInsecure: false
+        // Auto: until the certificate exists the name answers on http only; then it is bound.
+        // The same value on every provision, so none of them drops the name.
+        customDomains: empty(domain) ? null : [
+          {
+            name: domain
+            bindingType: 'Auto'
+          }
+        ]
       }
       registries: [
         {
@@ -132,7 +142,22 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
   }
 }
 
+// The free certificate for our own host name. The app must have the name first, and the CNAME
+// must keep pointing at the app for as long as the certificate is renewed.
+resource certificate 'Microsoft.App/managedEnvironments/managedCertificates@2026-07-01' = if (!empty(domain)) {
+  parent: environment
+  name: 'mc-${uniqueString(domain)}'
+  location: location
+  tags: tags
+  dependsOn: [app]
+  properties: {
+    subjectName: domain
+    domainControlValidation: 'CNAME'
+  }
+}
+
 output registryLoginServer string = registry.properties.loginServer
 output registryName string = registry.name
 output appName string = app.name
+output domainVerificationId string = app.properties.customDomainVerificationId
 output appUrl string = 'https://${app.properties.configuration.ingress.fqdn}'

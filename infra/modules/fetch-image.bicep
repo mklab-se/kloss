@@ -3,7 +3,7 @@
 // same resource (Azure calls it a circular dependency).
 param name string
 
-resource app 'Microsoft.App/containerApps@2024-03-01' existing = {
+resource app 'Microsoft.App/containerApps@2026-07-01' existing = {
   name: name
 }
 

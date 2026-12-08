@@ -75,6 +75,28 @@ azd env set KLOSS_PASSWORD my-own-words-42
 azd up
 ```
 
+### An address of your own
+
+By default kloss gets a long Azure address. To serve it under a name of your own, such as
+`kloss.example.com` (MCP then at `https://kloss.example.com/mcp`), add two DNS records at your
+DNS provider, then set the name and provision:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| CNAME | `kloss` | the app's Azure host name (from `azd env get-value SERVICE_KLOSS_URL`, without `https://`) |
+| TXT | `asuid.kloss` | `azd env get-value KLOSS_DOMAIN_VERIFICATION_ID` (the same for every app in the subscription) |
+
+```sh
+azd env set KLOSS_DOMAIN kloss.example.com
+azd provision
+```
+
+Azure checks both records before it accepts the name, so wait until they are visible
+(`dig +short CNAME kloss.example.com`). The name works over https once Azure's free certificate
+is issued, which takes a few minutes the first time. Keep the CNAME as long as the name is in use:
+the certificate is renewed through it. A CAA record on the domain, if there is one, must allow
+DigiCert. The Azure address keeps working too.
+
 ### MCP off at the start
 
 By default the app starts with MCP off, and that is what the class wants. If you deployed with
@@ -235,6 +257,10 @@ azd down
 This removes the resource group and everything in it (it asks first; `--purge --force` skips
 the questions). The azd environment, with its passwords, stays on your machine for next time;
 set a new `KLOSS_PASSWORD` before the next class.
+
+With an address of your own, the CNAME then points at an app that no longer exists. Remove it
+(and the `asuid` TXT record) if kloss is not coming back soon; the next `azd up` creates a new
+app with a new Azure host name anyway, so the CNAME has to be updated then.
 
 ## Without Azure
 

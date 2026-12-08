@@ -30,6 +30,9 @@ param sessionIdle string = '2h'
 @description('Start with the MCP endpoint on, also after waking from sleep (azd env set KLOSS_MCP true). /admin still switches it at runtime.')
 param mcpOnStart bool = false
 
+@description('A host name of our own, like kloss.example.com (azd env set KLOSS_DOMAIN ...). Needs a CNAME to the app and a TXT record asuid.<name> with the verification id first; see docs/TRAINER.md.')
+param klossDomain string = ''
+
 var tags = { 'azd-env-name': environmentName, app: 'kloss' }
 var appName = 'ca-kloss-${environmentName}'
 // azd swaps this placeholder for the kloss image on deploy; it listens on 8080 (see resources)
@@ -61,6 +64,7 @@ module resources 'modules/resources.bicep' = {
     klossTokenSecret: klossTokenSecret
     sessionIdle: sessionIdle
     mcpOnStart: mcpOnStart
+    domain: klossDomain
   }
 }
 
@@ -68,4 +72,5 @@ output AZURE_CONTAINER_REGISTRY_ENDPOINT string = resources.outputs.registryLogi
 output AZURE_CONTAINER_REGISTRY_NAME string = resources.outputs.registryName
 output SERVICE_KLOSS_NAME string = resources.outputs.appName
 output SERVICE_KLOSS_URL string = resources.outputs.appUrl
-output KLOSS_URL string = resources.outputs.appUrl
+output KLOSS_URL string = empty(klossDomain) ? resources.outputs.appUrl : 'https://${klossDomain}'
+output KLOSS_DOMAIN_VERIFICATION_ID string = resources.outputs.domainVerificationId
