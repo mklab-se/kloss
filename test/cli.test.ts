@@ -221,24 +221,26 @@ describe("mcp", () => {
       ((answer.result as { content: { text: string }[] }).content[0] as { text: string }).text,
     );
 
-  test("on stdio it builds, and links to its own local 3D view", async () => {
+  test("on stdio it visualizes, and links to its own local 3D view", async () => {
     const { proc, send, call } = stdio();
     const init = await call("initialize", { protocolVersion: "2025-06-18" });
     expect((init.result as { serverInfo: { name: string } }).serverInfo.name).toBe("kloss");
     send(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }));
     const tools = await call("tools/list");
-    expect((tools.result as { tools: unknown[] }).tools.length).toBeGreaterThan(5);
+    expect((tools.result as { tools: unknown[] }).tools.length).toBe(5);
 
-    const made = text(await call("tools/call", { name: "create_session", arguments: {} }));
+    const made = text(
+      await call("tools/call", {
+        name: "visualize",
+        arguments: { model: "2,0|2x4|blue\n", name: "wall.kl" },
+      }),
+    );
     expect(made.url).toMatch(/^http:\/\/(127\.0\.0\.1|localhost):\d+\/s\/[a-z]+-[a-z]+-\d+$/);
-    await call("tools/call", {
-      name: "drop_klossar",
-      arguments: { code: made.code, lines: ["2,0|2x4|blue"] },
-    });
     // the viewer link works, and the REST API sees the same model
     expect((await fetch(made.url)).status).toBe(200);
     const base = new URL(made.url).origin;
-    expect(await (await fetch(`${base}/api/sessions/${made.code}/model.kl`)).text()).toBe(
+    const code = made.url.split("/s/")[1];
+    expect(await (await fetch(`${base}/api/sessions/${code}/model.kl`)).text()).toBe(
       "  2,  0 | 2x4 | blue\n",
     );
 
@@ -247,7 +249,7 @@ describe("mcp", () => {
     expect(await proc.exited).toBe(0);
     const err = await new Response(proc.stderr as ReadableStream).text();
     expect(err).toContain(base);
-    expect(err).toContain("create_session");
+    expect(err).toContain("visualize wall.kl");
   });
 
   test("a line that is not JSON gets a parse error, and it keeps going", async () => {
@@ -283,6 +285,6 @@ describe("mcp", () => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
     expect(res.status).toBe(200);
-    expect(JSON.stringify(await res.json())).toContain("create_session");
+    expect(JSON.stringify(await res.json())).toContain("visualize");
   });
 });

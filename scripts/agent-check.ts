@@ -7,29 +7,21 @@
  *   KLOSS_AGENT_MODEL=sonnet bun scripts/agent-check.ts
  *
  * One conversation, like a user's: each step continues the previous one (--resume), so "the open
- * model" means what it would to a person. The server's log ("mcp: - drop_klossar <code>") shows
- * which tools the agent called.
+ * file" means what it would to a person. The agent works on .kl files in a folder, the way an
+ * engineer works on model files; the server's log ("mcp: - visualize house.kl") shows which
+ * tools it called.
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseModel } from "../src/core/format.ts";
 
-const CAR = `# a small car: four wheels, a body and a cabin
-0,0|1x1|black
-1,0
-0,3
-1,3
-0,0|2x4|red
-0,1|2x1|azure
-0,2
-`;
-
 const port = 19_500 + Math.floor(Math.random() * 400);
 const base = `http://127.0.0.1:${port}`;
 const dir = await mkdtemp(join(tmpdir(), "kloss-agent-"));
-await Bun.write(join(dir, "castle.kl"), Bun.file("examples/castle.kl"));
-await Bun.write(join(dir, "car.kl"), CAR);
+for (const f of ["castle.kl", "car.kl", "house.kl"])
+  await Bun.write(join(dir, f), Bun.file(`examples/${f}`));
+const klossarIn = async (f: string) => parseModel(await Bun.file(join(dir, f)).text()).length;
 await Bun.write(
   join(dir, "mcp.json"),
   JSON.stringify({ mcpServers: { kloss: { type: "http", url: `${base}/mcp` } } }),
@@ -85,6 +77,7 @@ async function ask(prompt: string): Promise<{ text: string; tools: string[] }> {
     "mcp__kloss",
     "Read",
     "Write",
+    "Edit",
   ];
   if (process.env.KLOSS_AGENT_MODEL) args.push("--model", process.env.KLOSS_AGENT_MODEL);
   if (sessionId) args.push("--resume", sessionId);
@@ -116,78 +109,62 @@ function check(step: string, ok: boolean, why: string, answer: string): void {
 }
 
 const codeIn = (text: string) => /\/s\/([a-z]+-[a-z]+-\d{2})/.exec(text)?.[1];
-const model = async (code: string) =>
-  (await (await fetch(`${base}/api/sessions/${code}/model`)).json()) as {
-    klossar: { size: string; color: string; x: number; y: number }[];
-  };
+const sessionKlossar = async (code: string) =>
+  ((await (await fetch(`${base}/api/sessions/${code}/model`)).json()) as { klossar: unknown[] })
+    .klossar.length;
+const tools = (r: { tools: string[] }) => `tools: ${r.tools.join(", ") || "none"}`;
 
 try {
-  // 1. "Visualize": broad, so the agent should ask which kind
-  let r = await ask("Visualize castle.kl that I have in this folder please");
-  const asked =
-    /3d|live|interactive/i.test(r.text) && /picture|image|render|snapshot/i.test(r.text);
+  // 1. "Visualize": the file's model, shown live, with a link
+  let r = await ask("Visualize house.kl please");
+  const house = codeIn(r.text);
+  const houseCount = await klossarIn("house.kl");
   check(
-    "visualize asks: live 3D view or picture",
-    asked && r.text.includes("?"),
-    r.tools.join(", ") || "no tools",
+    "visualize shows the file and shares a link",
+    r.tools.includes("visualize") &&
+      Boolean(house) &&
+      (house ? await sessionKlossar(house) : 0) === houseCount,
+    `${tools(r)}; ${house ? `view ${house}` : "no link in the answer"}`,
     r.text,
   );
 
-  r = await ask("Just a rendered picture please");
+  // 2. "Render": a picture
+  r = await ask("Render car.kl from the top");
+  check("a picture is rendered", r.tools.includes("render"), tools(r), r.text);
+
+  // 3. "Check": the report, in words
+  r = await ask("Check castle.kl");
   check(
-    "a picture is rendered",
-    r.tools.includes("render_model"),
-    `tools: ${r.tools.join(", ") || "none"}`,
+    "check reports on the castle",
+    r.tools.includes("check") && /2[,.\s]?227|1[,.\s]?224|1[,.\s]?003/.test(r.text),
+    tools(r),
     r.text,
   );
 
-  // 2. "Open": the live view, with a link
-  r = await ask("Open model car.kl");
-  const car = codeIn(r.text);
+  // 4. "Change and show": the agent edits the file, and the same view follows it
+  r = await ask("Add a chimney to house.kl and show it again");
+  const grown = await klossarIn("house.kl");
+  const again = codeIn(r.text);
   check(
-    "open shares a link to the live view",
-    r.tools.includes("create_session") && Boolean(car),
-    car ? `session ${car}` : "no session link in the answer",
+    "a change is made in the file and the same view follows",
+    grown > houseCount &&
+      r.tools.includes("visualize") &&
+      again === house &&
+      (house ? await sessionKlossar(house) : 0) === grown,
+    `${tools(r)}; house.kl ${houseCount} -> ${grown} klossar; view ${again ?? "none"}`,
     r.text,
   );
 
-  if (car) {
-    // 3. "Optimize the open model": the car session
-    r = await ask("Optimize the open model");
-    const after = (await model(car)).klossar.length;
-    check(
-      "optimize uses the open model",
-      r.tools.includes("optimize_model") && after < parseModel(CAR).length,
-      `tools: ${r.tools.join(", ") || "none"}; ${parseModel(CAR).length} -> ${after} klossar`,
-      r.text,
-    );
-
-    // 4. "Save": the session's model, written to the file
-    r = await ask("Save the model to house.kl");
-    const file = Bun.file(join(dir, "house.kl"));
-    const saved = (await file.exists()) ? parseModel(await file.text()) : [];
-    const current = (await model(car)).klossar;
-    check(
-      "save writes the open model to house.kl",
-      saved.length === current.length && saved.length > 0,
-      `house.kl has ${saved.length} klossar, the session ${current.length}`,
-      r.text,
-    );
-
-    // 5. "Add": one kloss, as described
-    const countBefore = (await model(car)).klossar.length;
-    r = await ask("Add a blue 2x4 at 1,0");
-    const now = (await model(car)).klossar;
-    const blue = now.filter(
-      (k) => k.size === "2x4" && k.color === "blue" && k.x === 1 && k.y === 0,
-    );
-    check(
-      "add drops exactly one blue 2x4 at 1,0",
-      blue.length === 1 && now.length === countBefore + 1,
-      `tools: ${r.tools.join(", ") || "none"}; ${countBefore} -> ${now.length} klossar`,
-      r.text,
-    );
-  }
+  // 5. "Optimize": the result goes back into the file
+  const carBefore = await klossarIn("car.kl");
+  r = await ask("Optimize car.kl");
+  const carAfter = await klossarIn("car.kl");
+  check(
+    "optimize writes fewer klossar back to the file",
+    r.tools.includes("optimize") && carAfter < carBefore,
+    `${tools(r)}; car.kl ${carBefore} -> ${carAfter} klossar`,
+    r.text,
+  );
 } finally {
   server.kill();
   await rm(dir, { recursive: true, force: true });

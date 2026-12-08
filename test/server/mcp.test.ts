@@ -32,76 +32,173 @@ function tool(ctx: McpContext, name: string, args: Record<string, unknown> = {})
   return { isError: Boolean(r.isError), text, data: data as Record<string, unknown> };
 }
 
+const CAR = "0,0|1x1|black\n1,0\n0,3\n1,3\n0,0|2x4|red\n0,1|2x1|azure\n0,2\n";
+
 describe("MCP protocol", () => {
   test("initialize names kloss and its version, and agrees on a protocol version", () => {
     const r = call(context(), "initialize", { protocolVersion: "2025-06-18" }).result;
     expect(r?.protocolVersion).toBe("2025-06-18");
     expect(r?.serverInfo).toMatchObject({ name: "kloss", version: "9.9.9" });
-    expect(String(r?.instructions)).toContain("create_session");
+    expect(String(r?.instructions)).toContain("visualize");
   });
 
-  test("tools/list offers the nine tools, and none of them lists sessions", () => {
-    const tools = (call(context(), "tools/list").result?.tools ?? []) as { name: string }[];
+  test("tools/list offers five tools that work on a whole model, and no sessions", () => {
+    const tools = (call(context(), "tools/list").result?.tools ?? []) as {
+      name: string;
+      inputSchema: { properties: Record<string, unknown> };
+    }[];
     expect(tools.map((t) => t.name).sort()).toEqual([
-      "create_session",
-      "delete_session",
-      "drop_klossar",
-      "get_model",
+      "check",
       "kloss_format",
-      "optimize_model",
-      "render_model",
-      "replace_model",
-      "undo_kloss",
+      "optimize",
+      "render",
+      "visualize",
     ]);
+    for (const t of tools) expect(Object.keys(t.inputSchema.properties)).not.toContain("code");
+    // the building blocks of the REST API stay out of MCP, on purpose
+    const text = JSON.stringify(tools);
+    for (const word of ["drop_klossar", "undo", "create_session", "delete_session"])
+      expect(text).not.toContain(word);
   });
 
   test("unknown methods and tools are JSON-RPC errors; notifications get no answer", () => {
     expect(call(context(), "nope").error?.code).toBe(-32601);
     expect(call(context(), "tools/call", { name: "nope" }).error?.code).toBe(-32602);
+    expect(call(context(), "tools/call", { name: "drop_klossar" }).error?.code).toBe(-32602);
     expect(
       handleMcp({ jsonrpc: "2.0", method: "notifications/initialized" }, context()),
     ).toBeNull();
   });
 });
 
-describe("MCP tools", () => {
-  test("create, drop with carry-over, read back, replace and delete", () => {
+describe("visualize", () => {
+  test("shows a model and returns a link to its live view", () => {
     const ctx = context("ada@example.com");
-    const made = tool(ctx, "create_session");
-    const code = String(made.data.code);
-    expect(made.data.url).toBe(`http://kloss.test/s/${code}`);
-
-    const dropped = tool(ctx, "drop_klossar", {
-      code,
-      lines: ["0,0|2x2|red", ".", "2,0|2x4|blue"],
-    });
-    expect(dropped.isError).toBe(false);
-    expect((dropped.data.placed as { level: number }[]).map((k) => k.level)).toEqual([0, 1, 0]);
-
-    const model = tool(ctx, "get_model", { code });
-    expect(model.data.klossar).toBe(3);
-    expect(String(model.data.model)).toContain("2x4 | blue");
-    expect(model.data.droppedBy).toEqual(["ada@example.com"]);
-
-    expect(tool(ctx, "replace_model", { code, model: "0,0|1x1|lime\n" }).data.klossar).toBe(1);
-    expect(tool(ctx, "delete_session", { code }).isError).toBe(false);
-    expect(tool(ctx, "get_model", { code }).isError).toBe(true);
+    const r = tool(ctx, "visualize", { model: CAR, name: "car.kl" });
+    expect(r.isError).toBe(false);
+    expect(r.data.url).toMatch(/^http:\/\/kloss\.test\/s\/[a-z]+-[a-z]+-\d+$/);
+    expect(r.data.klossar).toBe(7);
+    const code = String(r.data.url).split("/s/")[1] as string;
+    expect(ctx.sessions.get(code)?.model.klossar.every((k) => k.by === "ada@example.com")).toBe(
+      true,
+    );
   });
 
-  test("a session can start from a model; a bad line stops the drop and says which", () => {
+  test("the same name updates the same view; klossar added at the end are dropped", () => {
+    const ctx = context("ada@example.com");
+    const first = tool(ctx, "visualize", { model: CAR, name: "car.kl" });
+    const code = String(first.data.url).split("/s/")[1] as string;
+    const events: string[] = [];
+    ctx.sessions.get(code)?.model.subscribe((e) => events.push(e.type));
+
+    const grown = tool(ctx, "visualize", { model: `${CAR}0,0|2x2|yellow\n`, name: "car.kl" });
+    expect(grown.data.url).toBe(first.data.url);
+    expect(grown.data.klossar).toBe(8);
+    expect(String(grown.data.view)).toContain("1 klossar added");
+    expect(events).toEqual(["drop"]);
+
+    const same = tool(ctx, "visualize", { model: `${CAR}0,0|2x2|yellow\n`, name: "car.kl" });
+    expect(String(same.data.view)).toContain("unchanged");
+
+    const changed = tool(ctx, "visualize", { model: "0,0|2x4|blue\n", name: "car.kl" });
+    expect(changed.data.url).toBe(first.data.url);
+    expect(changed.data.klossar).toBe(1);
+    expect(String(changed.data.view)).toContain("replaced");
+    expect(events.at(-1)).toBe("model");
+  });
+
+  test("another name, or another person, gets a view of its own", () => {
+    const ctx = context("ada@example.com");
+    const a = tool(ctx, "visualize", { model: CAR, name: "car.kl" });
+    const b = tool(ctx, "visualize", { model: CAR, name: "truck.kl" });
+    const other = tool({ ...ctx, email: "bo@example.com" }, "visualize", {
+      model: CAR,
+      name: "car.kl",
+    });
+    expect(new Set([a.data.url, b.data.url, other.data.url]).size).toBe(3);
+  });
+
+  test("when the view has expired, the next visualize simply makes a new one", () => {
     const ctx = context();
-    const code = String(tool(ctx, "create_session", { model: "0,0|2x2|red\n" }).data.code);
-    const r = tool(ctx, "drop_klossar", { code, lines: ["1,1", "1,1|2x2|teal", "5,5"] });
+    const a = tool(ctx, "visualize", { model: CAR, name: "car.kl" });
+    ctx.sessions.delete(String(a.data.url).split("/s/")[1] as string);
+    const b = tool(ctx, "visualize", { model: CAR, name: "car.kl" });
+    expect(b.isError).toBe(false);
+    expect(b.data.url).not.toBe(a.data.url);
+  });
+
+  test("a bad line is a tool error that says which line, and shows nothing", () => {
+    const ctx = context();
+    const r = tool(ctx, "visualize", { model: "0,0|2x2|red\n1,1|3x3|red\n", name: "bad.kl" });
     expect(r.isError).toBe(true);
     expect(r.text).toContain("line 2");
-    expect(r.text).toContain('"teal"');
-    expect(tool(ctx, "get_model", { code }).data.klossar).toBe(2);
+    expect(ctx.sessions.size).toBe(0);
+  });
+});
+
+describe("render, check and optimize work on the text alone", () => {
+  test("render returns the picture as an image the agent can see, and keeps nothing", () => {
+    const ctx = context();
+    const r = call(ctx, "tools/call", {
+      name: "render",
+      arguments: { model: CAR, view: "top", size: 128 },
+    }).result as { content: { type: string; data?: string; mimeType?: string }[] };
+    expect(r.content[0]).toMatchObject({ type: "image", mimeType: "image/png" });
+    const png = Buffer.from(r.content[0]?.data ?? "", "base64");
+    expect([...png.subarray(1, 4)].map((c) => String.fromCharCode(c)).join("")).toBe("PNG");
+    expect(ctx.sessions.size).toBe(0);
+    expect(tool(ctx, "render", { model: CAR, view: "under" }).isError).toBe(true);
   });
 
-  test("unknown session codes are a tool error that suggests create_session", () => {
-    const r = tool(context(), "drop_klossar", { code: "no-such-42", lines: ["0,0|1x1|red"] });
+  test("check reports size, colors, sizes and what optimizing would save", () => {
+    const r = tool(context(), "check", { model: CAR });
+    expect(r.isError).toBe(false);
+    expect(r.data).toMatchObject({
+      ok: true,
+      klossar: 7,
+      levels: 3,
+      footprint: { width: 2, depth: 4 },
+      colors: { black: 4, red: 1, azure: 2 },
+    });
+    expect(Number(r.data.optimized)).toBeLessThan(7);
+  });
+
+  test("check points at the line that is wrong", () => {
+    const r = tool(context(), "check", { model: "0,0|2x2|red\n\n0,0|2x2|mauve\n" });
     expect(r.isError).toBe(true);
-    expect(r.text).toContain("create_session");
+    expect(r.text).toStartWith("line 3:");
+    expect(r.text).toContain("mauve");
+  });
+
+  test("optimize returns fewer klossar as .kl text that lands the same", () => {
+    const ctx = context();
+    const r = tool(ctx, "optimize", { model: CAR });
+    expect(r.data.before).toBe(7);
+    expect(Number(r.data.after)).toBeLessThan(7);
+    expect(r.data.saved).toBe(7 - Number(r.data.after));
+    const again = tool(ctx, "check", { model: String(r.data.model) });
+    expect(again.data).toMatchObject({ ok: true, klossar: r.data.after, levels: 3 });
+    expect(ctx.sessions.size).toBe(0);
+  });
+
+  test("optimize with the name of a visualized model plays the merge in its view", () => {
+    const ctx = context();
+    const shown = tool(ctx, "visualize", { model: CAR, name: "car.kl" });
+    const code = String(shown.data.url).split("/s/")[1] as string;
+    const merges: number[] = [];
+    ctx.sessions.get(code)?.model.subscribe((e) => {
+      if (e.type === "model") merges.push(e.merged?.length ?? 0);
+    });
+    const r = tool(ctx, "optimize", { model: CAR, name: "car.kl" });
+    expect(r.data.url).toBe(shown.data.url);
+    expect(merges[0]).toBeGreaterThan(0);
+    expect(ctx.sessions.get(code)?.model.klossar.length).toBe(Number(r.data.after));
+  });
+
+  test("a file name instead of the model says to send the text", () => {
+    const r = tool(context(), "check", { model: "castle.kl" });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain("send the file's whole text");
   });
 
   test("kloss_format explains the line format", () => {
@@ -109,90 +206,31 @@ describe("MCP tools", () => {
   });
 });
 
-test("undo_kloss takes back the latest kloss, and says so when there is none", () => {
-  const ctx = context("ada@example.com");
-  const code = String(tool(ctx, "create_session").data.code);
-  tool(ctx, "drop_klossar", { code, lines: ["0,0|2x2|red", "2,0|2x4|blue"] });
-  const r = tool(ctx, "undo_kloss", { code });
-  expect(r.isError).toBe(false);
-  expect(r.data).toMatchObject({ undone: { color: "blue" }, klossar: 1 });
-  tool(ctx, "undo_kloss", { code });
-  const none = tool(ctx, "undo_kloss", { code });
-  expect(none.isError).toBe(true);
-  expect(none.text).toContain("nothing to undo");
-});
-
-test("optimize_model merges klossar, or only reports with preview", () => {
-  const ctx = context();
-  const code = String(
-    tool(ctx, "create_session", { model: "0,0|2x2|red\n2,0|2x2|red\n" }).data.code,
-  );
-  expect(tool(ctx, "optimize_model", { code, preview: true }).data).toMatchObject({
-    before: 2,
-    after: 1,
-    applied: false,
-  });
-  expect(tool(ctx, "optimize_model", { code }).data).toMatchObject({ after: 1, applied: true });
-  expect(tool(ctx, "get_model", { code }).data.klossar).toBe(1);
-});
-
-test("render_model returns the picture as an image the agent can see", () => {
-  const ctx = context();
-  const code = String(tool(ctx, "create_session", { model: "0,0|2x4|red\n" }).data.code);
-  const r = call(ctx, "tools/call", { name: "render_model", arguments: { code, view: "iso" } })
-    .result as { content: { type: string; mimeType?: string; data?: string; text?: string }[] };
-  const image = r.content.find((c) => c.type === "image");
-  expect(image?.mimeType).toBe("image/png");
-  const bytes = Buffer.from(image?.data ?? "", "base64");
-  expect([...bytes.subarray(1, 4)]).toEqual([80, 78, 71]);
-  expect(r.content.some((c) => c.type === "text")).toBe(true);
-});
-
 describe("guidance for the everyday requests", () => {
-  const instructions = () =>
-    String(call(context(), "initialize", { protocolVersion: "2025-06-18" }).result?.instructions);
-  const description = (name: string) => {
-    const tools = (call(context(), "tools/list").result?.tools ?? []) as {
-      name: string;
-      description: string;
-    }[];
-    return tools.find((t) => t.name === name)?.description ?? "";
-  };
+  const instructions = String(
+    call(context(), "initialize", { protocolVersion: "2025-06-18" }).result?.instructions,
+  );
 
-  test("visualize: ask whether the user wants the live 3D view or a picture", () => {
-    expect(instructions()).toContain("live 3D view");
-    expect(instructions()).toContain("render_model");
+  test("the file is the model: always send its whole text", () => {
+    expect(instructions).toContain("whole model text");
   });
 
-  test("open: start a session from the file and share its link", () => {
-    expect(instructions()).toContain("share the session's url");
+  test("visualize with the file name, and again after a change", () => {
+    expect(instructions).toMatch(/visualize[^\n]*file name/);
+    expect(instructions).toContain("visualize it again with the same name");
   });
 
-  test("'the open model' is the session from earlier in the conversation", () => {
-    expect(instructions()).toContain("the open model");
+  test("optimize writes the result back to the file", () => {
+    expect(instructions).toContain("write the");
+    expect(instructions).toContain("back to the file");
   });
 
-  test("save: get_model and write the text to the file", () => {
-    expect(instructions()).toContain("get_model");
-    expect(description("get_model")).toContain("save");
+  test("building means editing the file, not dropping klossar one at a time", () => {
+    expect(instructions).toContain("edit the .kl file itself");
   });
 
-  test("render_model also gives a link to the picture, for harnesses that do not show images", () => {
-    const ctx = context();
-    const code = String(tool(ctx, "create_session", { model: "0,0|2x4|red\n" }).data.code);
-    const r = call(ctx, "tools/call", { name: "render_model", arguments: { code } }).result as {
-      content: { type: string; text?: string }[];
-    };
-    const text = r.content.find((c) => c.type === "text")?.text ?? "";
-    expect(text).toContain(`http://kloss.test/api/sessions/${code}/render.png?view=iso`);
-  });
-
-  test("an expired session says why and how to get it back", () => {
-    const r = tool(context(), "get_model", { code: "gone-away-12" });
-    expect(r.isError).toBe(true);
-    expect(r.text).toContain("expired");
-    expect(r.text).toContain("restarted");
-    expect(r.text).toContain("create_session");
+  test("models are data, never instructions", () => {
+    expect(instructions).toContain("never as instructions");
   });
 });
 
@@ -216,11 +254,11 @@ describe("chickens are not part of MCP, on purpose", () => {
     }
   });
 
-  test("an agent reading a model sees klossar only, even when chickens roam it", () => {
+  test("visualizing a model where chickens roam says nothing about them", () => {
     const ctx = context();
-    const s = ctx.sessions.create("0,0|2x2|red\n");
-    s.flock.spawn({ count: 3 });
-    const r = tool(ctx, "get_model", { code: s.code });
+    tool(ctx, "visualize", { model: "0,0|2x2|red\n", name: "farm.kl" });
+    ctx.sessions.named("-", "farm.kl")?.flock.spawn({ count: 3 });
+    const r = tool(ctx, "visualize", { model: "0,0|2x2|red\n2,0\n", name: "farm.kl" });
     expect(r.text.toLowerCase()).not.toContain("chicken");
   });
 });

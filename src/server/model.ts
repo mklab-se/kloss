@@ -152,6 +152,30 @@ export class Model {
     return { before: r.before, after: r.after, merges: r.merges, applied };
   }
 
+  /**
+   * Makes the model show `text`, the way a file changes: when the text only adds klossar after
+   * the ones there now, just those are dropped (and fall in the viewer); when it is the same,
+   * nothing happens; otherwise the whole model is replaced. Validates everything first.
+   */
+  show(text: string, by?: string): { change: "added" | "unchanged" | "replaced"; added: number } {
+    const inputs = parseModel(text);
+    if (inputs.length > MAX_KLOSSAR) throw tooMany();
+    const same = (a: KlossInput, b: KlossInput) =>
+      a.x === b.x && a.y === b.y && a.size === b.size && a.color === b.color;
+    const old = this.placed;
+    const extends_ =
+      old.length > 0 &&
+      inputs.length >= old.length &&
+      old.every((k, i) => same(k, inputs[i] as KlossInput));
+    if (extends_ && inputs.length === old.length) return { change: "unchanged", added: 0 };
+    if (extends_) {
+      for (const k of inputs.slice(old.length)) this.drop(k, by);
+      return { change: "added", added: inputs.length - old.length };
+    }
+    this.replace(text, by);
+    return { change: "replaced", added: 0 };
+  }
+
   /** Replaces the whole model. Validates everything first; on error nothing changes. */
   replace(text: string, by?: string): PlacedKloss[] {
     const inputs = parseModel(text);

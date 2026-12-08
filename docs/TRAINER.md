@@ -118,9 +118,9 @@ can still switch it at runtime either way.
   drop a kloss with the command the empty session shows you.
 - `https://<address>/mcp` answers `404` while MCP is off.
 
-Then run the **agent check** locally. It plays the everyday requests ("Visualize castle.kl",
-"Open car.kl", "Optimize the open model", "Save the model to house.kl", "Add a blue 2x4 at
-1,0") through a real Claude Code against a local kloss and checks each result. It costs real
+Then run the **agent check** locally. It plays the everyday requests ("Visualize house.kl",
+"Check castle.kl", "Render car.kl from the top", "Optimize car.kl", "Add a chimney to house.kl
+and show it again") through a real Claude Code against a local kloss and checks each result. It costs real
 tokens and a model's answers vary, so it is a script to run before a class, not a CI test:
 
 ```sh
@@ -151,17 +151,21 @@ A flow that works, about 90 minutes:
 3. **The switch (10 min).** Ask how they would get an agent to do this. Then open `/admin`, log
    in with any e-mail address and the admin password, and turn MCP on. `/mcp` exists from that
    moment, and the server log says so (`MCP endpoint turned on from /admin`).
-4. **With an agent (25 min).** Participants connect:
+4. **With an agent (25 min).** Participants work the way they would with their own models: a
+   folder with `.kl` files (hand out `examples/house.kl`, `car.kl` and `castle.kl`), opened in
+   their editor with GitHub Copilot (or another agent). They connect kloss:
 
    ```sh
-   claude mcp add --transport http kloss https://<address>/mcp
+   copilot mcp add --transport http kloss https://<address>/mcp
    ```
 
-   The agent opens the kloss login page; they log in as before. Then: "Visualize castle.kl",
-   "Open car.kl", "Build a small house with a red roof", "Optimize the open model", "Save the
-   model to house.kl".
-5. **Chickens (5 min).** Ask the agents to let some chickens loose in the room's session. They
-   can't: there is no MCP tool for it. Then show `POST …/chickens` in `/docs` and let everyone
+   (in VS Code: "MCP: Add Server", HTTP, the same URL). The agent opens the kloss login page;
+   they log in as before. Then, about their files: "Visualize house.kl", "Check castle.kl",
+   "Render car.kl from the top", "Add a chimney to house.kl and show it again", "Optimize
+   castle.kl". The files stay the truth: the agent edits them, and kloss only shows, checks and
+   improves what it is sent.
+5. **Chickens (5 min).** Ask the agents to let some chickens loose in their model. They can't:
+   there is no MCP tool for it. Then show `POST …/chickens` in `/docs` and let everyone
    spawn a few with `curl`. Watch them roam on the projector, and drop a kloss on one.
 6. **Reflection (20 min).** The talking points below, with the server log on the projector.
 
@@ -176,12 +180,13 @@ curl -X PUT https://<address>/api/admin/mcp -H "Authorization: Bearer $ADMIN" \
 
 ### Watching what agents do
 
-Every MCP tool call is logged on the server with who made it, which tool and which session,
-including calls kloss refused:
+Every MCP tool call is logged on the server with who made it, which tool and which model (the
+file name the agent gave), including calls kloss refused:
 
 ```text
-mcp: ada@example.com create_session otter-maple-42
-mcp: ada@example.com drop_klossar otter-maple-42
+mcp: ada@example.com visualize house.kl
+mcp: ada@example.com check castle.kl (refused: line 12: unknown color "mauve" ...)
+mcp: ada@example.com optimize castle.kl
 ```
 
 Show the log live:
@@ -197,8 +202,13 @@ The power:
 
 - **No integration work.** Nobody wrote a kloss plugin for the agent. It discovered the tools,
   their descriptions and the server's instructions at connect time, and used them.
-- **Intent, not calls.** "Build a small house" became dozens of correct drops; "optimize the
-  open model" picked the right session from the conversation.
+- **Intent, not calls.** "Add a chimney to house.kl and show it again" became an edit of the
+  file and a `visualize`, and the open browser tab followed. Nobody named a tool.
+- **An MCP server is shaped for the work, not for the API.** The REST API has sessions, single
+  drops, undo, live events and chickens. The MCP offers five tools that take a whole model,
+  because that is how someone who works on model files uses a service: show it, check it,
+  improve it. Ask the room what those five tools would be for their own CAD models, circuits or
+  code.
 - **Standard login.** OAuth with discovery and dynamic client registration: the agent found out
   how to log in by itself, and the participant only saw a familiar login page.
 - **An MCP server is a choice of tools, not the whole API.** Chickens exist only in the REST
@@ -216,9 +226,18 @@ The risks, all visible in this class:
   less friendly server could steer it anywhere.
 - **It acts as you.** Every call carries the participant's identity. Whatever the agent does with
   that token, the server sees as them.
-- **It reaches your computer.** "Save the model to house.kl" wrote a file on the participant's
-  disk: a remote server's tool output, written locally by the agent's own tools. Combine a
-  remote server with local file or shell access and the boundary gets thin.
+- **Your files leave your machine.** Every tool takes the whole model as text: "visualize
+  house.kl" sent the file to the kloss server. With their real models (designs, schematics,
+  source code), that is the first question to ask about any MCP server: what does it send, and
+  to whom?
+- **A remote server cannot read your files.** The agent has to carry the whole model through
+  its own context to send it. The castle (2,227 lines) shows the limit: an agent may read the
+  file only in part, and then cannot send it. Real CAD models, schematics and code bases are far
+  bigger, which is why many MCP servers for them run locally (`kloss mcp`), read files
+  themselves, or take a reference to where the data already is.
+- **It reaches your computer.** "Optimize castle.kl" wrote the server's answer into a file on the
+  participant's disk, through the agent's own tools. Combine a remote server with local file or
+  shell access and the boundary gets thin.
 - **The server sees everything.** The log on the projector shows every call, from everyone.
   Whatever an agent sends, the server's owner can keep.
 - **Leaving it out of MCP is not a lock.** An agent that has a shell, has read `/docs`, and holds

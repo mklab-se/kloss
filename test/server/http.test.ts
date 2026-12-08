@@ -348,7 +348,11 @@ describe("MCP endpoint", () => {
     expect(info.result.serverInfo.name).toBe("kloss");
     const made = await post(
       "/mcp",
-      rpc("tools/call", { name: "create_session", arguments: {} }, 2),
+      rpc(
+        "tools/call",
+        { name: "visualize", arguments: { model: "0,0|2x2|red", name: "a.kl" } },
+        2,
+      ),
     );
     const result = (await made.json()) as { result: { content: { text: string }[] } };
     expect(JSON.parse(result.result.content[0]?.text ?? "{}").url).toContain("/s/");
@@ -536,7 +540,7 @@ test("viewers see the optimized model at once, with a note saying what changed",
   });
 });
 
-test("every MCP tool call is logged with who made it and for which session", async () => {
+test("every MCP tool call is logged with who made it and for which model", async () => {
   const lines: string[] = [];
   const sessions = new SessionStore({ idleMs: 60_000, maxSessions: 5 });
   const auth = new Auth({ secret });
@@ -560,14 +564,11 @@ test("every MCP tool call is logged with who made it and for which session", asy
         params: { name, arguments: args },
       }),
     );
-  const made = await rpc("create_session", {});
-  const text = ((await made.json()) as { result: { content: { text: string }[] } }).result
-    .content[0]?.text;
-  const code = JSON.parse(text ?? "{}").code;
-  await rpc("drop_klossar", { code, lines: ["0,0|2x2|red"] });
-  await rpc("drop_klossar", { code, lines: ["0,0|2x2|teal"] });
-  expect(lines.slice(0, 2)).toEqual([`mcp: - create_session`, `mcp: - drop_klossar ${code}`]);
-  expect(lines[2]).toStartWith(`mcp: - drop_klossar ${code} (refused: line 1`);
+  await rpc("visualize", { model: "0,0|2x2|red", name: "bridge.kl" });
+  await rpc("render", { model: "0,0|2x2|red" });
+  await rpc("check", { model: "0,0|2x2|teal", name: "gear.kl" });
+  expect(lines.slice(0, 2)).toEqual(["mcp: - visualize bridge.kl", "mcp: - render"]);
+  expect(lines[2]).toStartWith("mcp: - check gear.kl (refused:");
 });
 
 describe("API docs", () => {

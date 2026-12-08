@@ -68,26 +68,41 @@ OpenAPI at `/openapi.json` (handy for your own tools and agents).
 
 ### With your AI agent
 
-kloss is also an MCP server, so an agent such as Claude Code can build for you without knowing
-the API. When the server has MCP turned on, add it:
+kloss is also an MCP server for the agent you already work with (GitHub Copilot, Claude Code and
+others). You keep your models as `.kl` files, next to the rest of your work, and edit them by
+hand or with the agent. kloss is the service the agent hands a model to when you want to see,
+check or improve it. When the server has MCP turned on, add it:
 
 ```sh
-claude mcp add --transport http kloss https://your-kloss.example/mcp
+copilot mcp add --transport http kloss https://your-kloss.example/mcp      # GitHub Copilot CLI
+claude mcp add --transport http kloss https://your-kloss.example/mcp       # Claude Code
 ```
 
-The first time it is used, the agent opens kloss's login page in your browser; log in as above
-and the agent takes it from there. Then just talk to it:
+In VS Code, add the same URL as an HTTP server in `.vscode/mcp.json` (or with "MCP: Add
+Server"). The first time it is used, the agent opens kloss's login page in your browser; log in
+as above and the agent takes it from there. Then just talk to it about your files:
 
-- "Visualize castle.kl" (it asks whether you want the live 3D view or a picture)
-- "Open car.kl" (you get a link to the live view)
-- "Add a blue 2x4 at 1,0", then "Undo that"
-- "Build a small house with a red roof"
-- "Optimize the open model"
-- "Save the model to house.kl"
+- "Visualize house.kl": you get a link to the live 3D view. Ask again after a change and the
+  same view updates; klossar added at the end of the file fall into place.
+- "Render car.kl from the top": a picture, right in the conversation.
+- "Check castle.kl": like a linter, with line numbers for anything wrong, the model's size,
+  and how many klossar an optimize would save.
+- "Optimize castle.kl": fewer, bigger klossar, written back to the file.
+- "Add a chimney to house.kl, then show it": the agent edits the file itself and visualizes it.
 
-The agent gets tools to start sessions, drop and take back klossar, look at a picture of the
-model, optimize it, and read or replace the whole model. Every call is made as you, with your
-e-mail address, just like your own REST calls.
+The tools:
+
+| Tool | What it does |
+| --- | --- |
+| `visualize` | Shows a model live in 3D and returns the link; the same name updates the same view |
+| `render` | A picture of a model from an angle, the top, the front or the side |
+| `check` | Validates a model and reports its size, colors, sizes and what optimizing would save |
+| `optimize` | Returns the model with fewer, bigger klossar that look and stand exactly the same |
+| `kloss_format` | The `.kl` format, for the agent to read before it writes a model |
+
+Every tool takes the whole model as text: your file is sent to the kloss server when you use
+them. Every call is made as you, with your e-mail address. The REST API can do more than the
+MCP offers (single drops, undo, shared sessions, and more), for when you want that.
 
 ## The .kl format
 
@@ -129,6 +144,8 @@ curl $S/model.kl -H "$AUTH" > tower.kl
 
 [`examples/castle.kl`](examples/castle.kl) is a castle of over 2,000 klossar to try: corner
 towers, walls you can walk on, a gatehouse and a great hall set for a feast.
+[`examples/house.kl`](examples/house.kl) and [`examples/car.kl`](examples/car.kl) are small ones
+to start from.
 
 ## The REST API
 

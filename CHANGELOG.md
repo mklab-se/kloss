@@ -7,7 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The MCP server is made for working on model files.** Your `.kl` files are the models, edited
+  by you or your agent (GitHub Copilot, Claude Code, ...), and kloss is the service the agent
+  hands a whole model to. Five tools: `visualize` (the live 3D view, with a link; the same name
+  updates the same view, and klossar added at the end of the file fall into place), `render` (a
+  picture), `check` (like a linter: line numbers, size, colors, sizes, what optimizing would
+  save), `optimize` (fewer klossar, written back to the file) and `kloss_format`. The tools
+  that built a session one kloss at a time (`create_session`, `drop_klossar`, `undo_kloss`,
+  `get_model`, `replace_model`, `delete_session`) are gone from MCP; the REST API still does
+  all of that. The server log names the file each call was about.
+
 ### Added
+
+- `examples/house.kl` and `examples/car.kl`, small models to start from.
 
 - **An address of your own on Azure:** `azd env set KLOSS_DOMAIN kloss.example.com` serves kloss
   under your own host name, with a free certificate from Azure (two DNS records first; see

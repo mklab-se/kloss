@@ -26,6 +26,8 @@ export interface SessionOptions {
 
 export class SessionStore {
   private readonly sessions = new Map<string, Session>();
+  /** A named view's session: "who|name" to its code (see `named`). */
+  private readonly names = new Map<string, string>();
   private readonly now: () => number;
 
   constructor(private readonly opts: SessionOptions) {
@@ -56,6 +58,23 @@ export class SessionStore {
     return session;
   }
 
+  /**
+   * The session that shows `name` (a file name, say) for `who`, if it is still there: the same
+   * person visualizing the same file again gets the same session, and so the same link.
+   */
+  named(who: string, name: string): Session | undefined {
+    const key = `${who}|${name}`;
+    const code = this.names.get(key);
+    const s = code ? this.sessions.get(code) : undefined;
+    if (!s && code) this.names.delete(key);
+    return s;
+  }
+
+  /** Remembers that `session` shows `name` for `who`. */
+  setNamed(who: string, name: string, session: Session): void {
+    this.names.set(`${who}|${name}`, session.code);
+  }
+
   get(code: string): Session | undefined {
     return this.sessions.get(code);
   }
@@ -64,6 +83,7 @@ export class SessionStore {
     const s = this.sessions.get(code);
     if (!s) return false;
     this.sessions.delete(code);
+    for (const [key, c] of this.names) if (c === code) this.names.delete(key);
     s.model.emit({ type: "deleted" });
     return true;
   }

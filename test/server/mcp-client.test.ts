@@ -13,10 +13,13 @@ let server: Server<undefined> | undefined;
 
 afterEach(() => server?.stop(true));
 
+let sessions = new SessionStore({ idleMs: 60_000, maxSessions: 5 });
+
 function serve(password?: string) {
   const auth = new Auth({ password, secret });
+  sessions = new SessionStore({ idleMs: 60_000, maxSessions: 5 });
   server = startServer({
-    sessions: new SessionStore({ idleMs: 60_000, maxSessions: 5 }),
+    sessions,
     auth,
     mcp: { enabled: true },
     port: 0,
@@ -26,28 +29,30 @@ function serve(password?: string) {
   return { url: new URL(`http://127.0.0.1:${server.port}/mcp`), auth };
 }
 
-async function build(client: Client) {
+/** Visualizes a small model and returns what visualize said (url, klossar). */
+async function visualize(client: Client) {
   const tools = await client.listTools();
-  expect(tools.tools.map((t) => t.name)).toContain("drop_klossar");
-  const made = await client.callTool({ name: "create_session", arguments: {} });
-  const { code } = JSON.parse((made.content as { text: string }[])[0]?.text ?? "{}");
-  const dropped = await client.callTool({
-    name: "drop_klossar",
-    arguments: { code, lines: ["0,0|2x2|red", ".", "2,0|2x4|blue"] },
+  expect(tools.tools.map((t) => t.name)).toContain("visualize");
+  const shown = await client.callTool({
+    name: "visualize",
+    arguments: { model: "0,0|2x2|red\n.\n2,0|2x4|blue\n", name: "tower.kl" },
   });
-  expect(dropped.isError).toBeFalsy();
-  return code as string;
+  expect(shown.isError).toBeFalsy();
+  return JSON.parse((shown.content as { text: string }[])[0]?.text ?? "{}") as {
+    url: string;
+    klossar: number;
+  };
 }
 
-test("locally (no login), the SDK client builds a model", async () => {
+test("locally (no login), the SDK client visualizes a model", async () => {
   const { url } = serve();
   const client = new Client({ name: "test", version: "1.0.0" });
   await client.connect(new StreamableHTTPClientTransport(url));
-  await build(client);
+  expect((await visualize(client)).klossar).toBe(3);
   await client.close();
 });
 
-test("with login, the SDK client builds a model with a bearer token, as the dropper", async () => {
+test("with login, the SDK client visualizes with a bearer token, as the dropper", async () => {
   const { url, auth } = serve("class");
   const client = new Client({ name: "test", version: "1.0.0" });
   const token = auth.accessToken("agent@example.com");
@@ -56,14 +61,17 @@ test("with login, the SDK client builds a model with a bearer token, as the drop
       requestInit: { headers: { authorization: `Bearer ${token}` } },
     }),
   );
-  const code = await build(client);
-  const model = await client.callTool({ name: "get_model", arguments: { code } });
-  const data = JSON.parse((model.content as { text: string }[])[0]?.text ?? "{}");
-  expect(data.droppedBy).toEqual(["agent@example.com"]);
+  const shown = await visualize(client);
+  const code = shown.url.split("/s/")[1] as string;
+  expect(sessions.get(code)?.model.klossar.map((k) => k.by)).toEqual([
+    "agent@example.com",
+    "agent@example.com",
+    "agent@example.com",
+  ]);
   await client.close();
 });
 
-test("over stdio (kloss mcp), the SDK client builds a model it can link to", async () => {
+test("over stdio (kloss mcp), the SDK client visualizes a model it can link to", async () => {
   const client = new Client({ name: "test", version: "1.0.0" });
   await client.connect(
     new StdioClientTransport({
@@ -73,10 +81,8 @@ test("over stdio (kloss mcp), the SDK client builds a model it can link to", asy
       stderr: "ignore",
     }),
   );
-  const code = await build(client);
-  const model = await client.callTool({ name: "get_model", arguments: { code } });
-  const data = JSON.parse((model.content as { text: string }[])[0]?.text ?? "{}");
-  expect(data.klossar).toBe(3);
-  expect((await fetch(data.url)).status).toBe(200);
+  const shown = await visualize(client);
+  expect(shown.klossar).toBe(3);
+  expect((await fetch(shown.url)).status).toBe(200);
   await client.close();
 });
