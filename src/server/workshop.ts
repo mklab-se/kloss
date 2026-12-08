@@ -51,16 +51,22 @@ function agents(mcpUrl: string): Agent[] {
       id: "vscode",
       name: "VS Code",
       cloud: `<ol class="steps">
-<li>Open the Command Palette and run <strong>Chat: Open Customizations</strong>. Select <strong>MCP Servers</strong>, then <strong>Add Server</strong> (<strong>+</strong>).</li>
-<li>Choose <strong>HTTP</strong>, paste the address, name it <code>kloss</code> and save it as <strong>Copilot Global</strong>.${copyBlock(mcpUrl)}</li>
-<li>If VS Code asks, choose <strong>Authenticate</strong> and log in with your e-mail address and the class password.</li>
-<li>Open Copilot Chat in <strong>Agent</strong> mode, with the folder of your model open.</li>
-</ol>`,
+<li>Open the Command Palette (<code>⇧⌘P</code> on a Mac, <code>Ctrl+Shift+P</code> elsewhere) and run <strong>Chat: Open Customizations</strong>. Select <strong>MCP Servers</strong> on the left.</li>
+<li>Click <strong>+</strong> on the <strong>User</strong> row (so kloss works in every folder, not just this one).</li>
+<li>Choose <strong>HTTP</strong>. When VS Code asks for the <strong>Server URL</strong>, paste this address:${copyBlock(mcpUrl)}</li>
+<li>When it asks <strong>Enter Server ID</strong>, it means the name: replace the suggested <code>my-mcp-server-…</code> with <code>kloss</code> and press Enter.${copyBlock("kloss")}</li>
+<li>kloss shows up in the list. If it says <strong>Sign In</strong> or asks to <strong>Authenticate</strong>, do so: your browser opens, and you log in with your e-mail address and the class password.</li>
+<li>Open Copilot Chat in <strong>Agent</strong> mode, with the folder of your model open, and check under tools that kloss is on.</li>
+</ol>
+<div class="note">Already added kloss with Copilot CLI or the Copilot app? Then it is in the list already (under <strong>User</strong>, from <code>~/.copilot/mcp-config.json</code>): skip to the last two steps. Adding it twice gives your agent every tool twice.</div>`,
       local: `<ol class="steps">
-<li>Open the Command Palette and run <strong>Chat: Open Customizations</strong>. Select <strong>MCP Servers</strong>, then <strong>Add Server</strong> (<strong>+</strong>).</li>
-<li>Choose <strong>Command (stdio)</strong>, enter the command below, name it <code>kloss</code> and save it as <strong>Copilot Global</strong>.${copyBlock("kloss mcp")}</li>
-<li>Open Copilot Chat in <strong>Agent</strong> mode, with the folder of your model open.</li>
-</ol>`,
+<li>Open the Command Palette (<code>⇧⌘P</code> on a Mac, <code>Ctrl+Shift+P</code> elsewhere) and run <strong>Chat: Open Customizations</strong>. Select <strong>MCP Servers</strong> on the left.</li>
+<li>Click <strong>+</strong> on the <strong>User</strong> row (so kloss works in every folder, not just this one).</li>
+<li>Choose <strong>Command (stdio)</strong>. When VS Code asks for the <strong>command</strong>, enter:${copyBlock("kloss mcp")}</li>
+<li>When it asks <strong>Enter Server ID</strong>, it means the name: replace the suggested <code>my-mcp-server-…</code> with <code>kloss</code> and press Enter.${copyBlock("kloss")}</li>
+<li>Open Copilot Chat in <strong>Agent</strong> mode, with the folder of your model open, and check under tools that kloss is on.</li>
+</ol>
+<div class="note">Already added kloss with Copilot CLI or the Copilot app? Then it is in the list already (under <strong>User</strong>, from <code>~/.copilot/mcp-config.json</code>): skip to the last step. Adding it twice gives your agent every tool twice.</div>`,
     },
     {
       id: "copilot-app",

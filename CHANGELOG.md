@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The workshop's connect step treats the ChatGPT app as what it is now: Codex is built in, so it
   works on your files (in Codex mode) and can use kloss locally too. Its MCP settings are shared
   with the Codex CLI, which now has a tab of its own.
+- Clearer VS Code steps, on the site and in the README: where to click, and that "Enter Server
+  ID" asks for the name (`kloss`). Participants who added kloss with Copilot CLI are told it is
+  already there, so they don't add it twice.
 
 ## [0.5.0] - 2026-12-08
 

@@ -81,9 +81,15 @@ check or improve it. When the server has MCP turned on, add it:
 copilot mcp add --transport http kloss https://your-kloss.example/mcp
 ```
 
-**Visual Studio Code** with Copilot: run **Chat: Open Customizations**, select **MCP Servers**,
-then **Add Server** (**+**), choose **HTTP**, enter the URL above and the name `kloss`, and save
-it as **Copilot Global**. (**MCP: Add Server** in the Command Palette starts the same steps.)
+**Visual Studio Code** with Copilot:
+
+1. Run **Chat: Open Customizations** from the Command Palette and select **MCP Servers**.
+2. Click **+** on the **User** row (so kloss works in every folder).
+3. Choose **HTTP** and paste the URL above.
+4. **Enter Server ID** asks for the name: replace the suggested `my-mcp-server-…` with `kloss`.
+
+If you added kloss with Copilot CLI already, it is in the list (under **User**, from
+`~/.copilot/mcp-config.json`); don't add it twice.
 
 **The GitHub Copilot app**: add it under **Customize**, MCP servers, with the same URL.
 
