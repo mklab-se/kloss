@@ -90,7 +90,11 @@ function start(): void {
       camera.clearIncluded();
       // after an optimize, "poof and grow" shows what merged (not on the first model shown)
       if (merged?.length && !firstModel) merges.start(klossar, merged, performance.now());
-      else {
+      else if (firstModel && klossar.length) {
+        // the first time a model is shown, it drops in, as if built right now
+        merges.clear();
+        drops.replay(klossar, performance.now());
+      } else {
         merges.clear();
         view.setModel(klossar);
       }

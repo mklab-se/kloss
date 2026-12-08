@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drop again** in the 3D view (or press R): the floor clears and every kloss drops once
   more, in building order, so you can watch the model come together. Big models finish in
   about 12 seconds.
+- Opening a model in the 3D view drops it in the same way, instead of showing it all at once.
 
 ### Changed
 
