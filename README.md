@@ -88,7 +88,8 @@ copilot mcp add --transport http kloss https://your-kloss.example/mcp
 3. Choose **HTTP** and paste the URL above.
 4. **Enter Server ID** asks for the name: replace the suggested `my-mcp-server-…` with `kloss`.
 
-If you added kloss with Copilot CLI already, it is in the list (under **User**, from
+Then look at kloss's row in that list: if it has a **Sign In** button, click it and log in. Until
+you do, Copilot cannot see kloss's tools. If you added kloss with Copilot CLI already, it is in the list (under **User**, from
 `~/.copilot/mcp-config.json`); don't add it twice.
 
 **The GitHub Copilot app**: add it under **Customize**, MCP servers, with the same URL.

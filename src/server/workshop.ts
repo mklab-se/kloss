@@ -55,7 +55,7 @@ function agents(mcpUrl: string): Agent[] {
 <li>Click <strong>+</strong> on the <strong>User</strong> row (so kloss works in every folder, not just this one).</li>
 <li>Choose <strong>HTTP</strong>. When VS Code asks for the <strong>Server URL</strong>, paste this address:${copyBlock(mcpUrl)}</li>
 <li>When it asks <strong>Enter Server ID</strong>, it means the name: replace the suggested <code>my-mcp-server-…</code> with <code>kloss</code> and press Enter.${copyBlock("kloss")}</li>
-<li>kloss shows up in the list. If it says <strong>Sign In</strong> or asks to <strong>Authenticate</strong>, do so: your browser opens, and you log in with your e-mail address and the class password.</li>
+<li><strong>Log in.</strong> kloss now shows up in the list. Look at its row: if there is a <strong>Sign In</strong> button next to it, click it. Your browser opens; log in with your e-mail address and the class password. Until you do, Copilot cannot see kloss's tools, and will tell you it has none. (Come back to this list whenever kloss seems missing.)</li>
 <li>Open Copilot Chat in <strong>Agent</strong> mode, with the folder of your model open, and check under tools that kloss is on.</li>
 </ol>
 <div class="note">Already added kloss with Copilot CLI or the Copilot app? Then it is in the list already (under <strong>User</strong>, from <code>~/.copilot/mcp-config.json</code>): skip to the last two steps. Adding it twice gives your agent every tool twice.</div>

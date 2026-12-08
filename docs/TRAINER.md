@@ -372,6 +372,7 @@ for step 4.
 | MCP is off again | The app slept and woke up. Switch it on in `/admin`, or deploy with `KLOSS_MCP` true. |
 | VS Code asks "Enter Server ID" | That is the server's name: type `kloss`. If kloss is already in the list (added with Copilot CLI, which shares `~/.copilot/mcp-config.json`), cancel and use that one; a second copy doubles every tool. |
 | VS Code: "mcpServers: Required" | `~/.copilot/mcp-config.json` exists but is empty or has no `mcpServers` (often after an earlier try). Make it `{ "mcpServers": {} }`, save, and add kloss again. |
+| Copilot in VS Code says it has no kloss tools | kloss is not logged in yet. **Chat: Open Customizations**, **MCP Servers**: kloss's row has a **Sign In** button; click it and log in. |
 | Pages stay on "Not yet" | MCP is off: turn it on in `/admin`. Pages check every 4 seconds; a reload helps a stuck one. |
 | The gallery stays empty | Only models visualized through the hosted MCP are kept, not local `kloss mcp` ones. Right after `azd provision`, the app's access to storage can take a few minutes; the log says `gallery: could not save ...` until then. |
 | Not sure which version is running | `/healthz`, or the version in a viewer's help card. |
