@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A big model visualized in parts (as agents send files of more than 500 lines) took minutes to
   appear, because the view dropped every kloss of every part one after another. A burst of drops
   now falls many at a time, like Drop again, and the view stays within seconds of the model.
+- The MCP address works with a trailing slash too (`https://kloss.mklab.se/mcp/`). It was a 404,
+  which VS Code showed as a failure to connect. Its OAuth metadata names the address the client
+  used, so login works both ways.
 
 ### Changed
 

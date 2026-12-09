@@ -248,11 +248,15 @@ export function startServer(opts: ServerOptions): Server<undefined> {
     return t ? auth.verify(t, "access") : null;
   };
 
+  /** The MCP address as the client wrote it: "/mcp", or "/mcp/" with a trailing slash. */
+  const mcpPath = (req: Request) =>
+    new URL(req.url).pathname.endsWith("/mcp/") ? "/mcp/" : "/mcp";
+
   /** The 401 challenge; it points MCP clients at the OAuth metadata only while MCP is on. */
   const challenge = (req: Request) =>
     `Bearer realm="kloss"${
       mcp.enabled
-        ? `, resource_metadata="${baseUrl(req)}/.well-known/oauth-protected-resource/mcp"`
+        ? `, resource_metadata="${baseUrl(req)}/.well-known/oauth-protected-resource${mcpPath(req)}"`
         : ""
     }`;
 
@@ -389,9 +393,60 @@ export function startServer(opts: ServerOptions): Server<undefined> {
   const oauthError = (error: string, description: string) =>
     Response.json({ error, error_description: description }, { status: 400 });
 
+  /** The MCP endpoint, at "/mcp" and (as some clients write it) "/mcp/". */
+  const mcpEndpoint = mcpOnly(async (req) => {
+    checkHost(req, opts.hostname);
+    if (req.method !== "POST") {
+      return new Response("kloss's MCP endpoint takes POST (stateless, JSON answers)", {
+        status: 405,
+        headers: { allow: "POST" },
+      });
+    }
+    const email = identify(req);
+    if (email === null) {
+      return Response.json(
+        { error: "log in first (OAuth)" },
+        { status: 401, headers: { "www-authenticate": challenge(req) } },
+      );
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      return Response.json(
+        { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
+        { status: 400 },
+      );
+    }
+    const ctx = {
+      sessions,
+      email: email || undefined,
+      baseUrl: baseUrl(req),
+      version: opts.version,
+      onVisualized: opts.gallery
+        ? (who: string, name: string, s: Session) =>
+            void opts.gallery?.save(who, name, s.model.text(), s.model.klossar.length)
+        : undefined,
+    };
+    const messages = (Array.isArray(body) ? body : [body]) as RpcMessage[];
+    const answers = messages
+      .map((m) => {
+        const answer = handleMcp(m, ctx);
+        // the host sees what agents do: who called which tool, for which session, and
+        // whether it was refused (and why)
+        const line = toolCallLine(m, answer, email);
+        if (line) log(line);
+        return answer;
+      })
+      .filter((a) => a !== null);
+    if (!answers.length) return new Response(null, { status: 202 });
+    return Response.json(Array.isArray(body) ? answers : answers[0]);
+  });
+
   const resourceMetadata: Handler = (req) =>
     Response.json({
-      resource: `${baseUrl(req)}/mcp`,
+      // the address the client uses, so it matches whether or not it ends with a slash
+      resource: `${baseUrl(req)}${mcpPath(req)}`,
       authorization_servers: [baseUrl(req)],
       bearer_methods_supported: ["header"],
       resource_name: "kloss",
@@ -825,56 +880,11 @@ export function startServer(opts: ServerOptions): Server<undefined> {
     },
 
     // --- MCP and OAuth: these addresses do not exist while MCP is off ----------------------------
-    "/mcp": mcpOnly(async (req) => {
-      checkHost(req, opts.hostname);
-      if (req.method !== "POST") {
-        return new Response("kloss's MCP endpoint takes POST (stateless, JSON answers)", {
-          status: 405,
-          headers: { allow: "POST" },
-        });
-      }
-      const email = identify(req);
-      if (email === null) {
-        return Response.json(
-          { error: "log in first (OAuth)" },
-          { status: 401, headers: { "www-authenticate": challenge(req) } },
-        );
-      }
-      let body: unknown;
-      try {
-        body = JSON.parse(await readBody(req));
-      } catch {
-        return Response.json(
-          { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
-          { status: 400 },
-        );
-      }
-      const ctx = {
-        sessions,
-        email: email || undefined,
-        baseUrl: baseUrl(req),
-        version: opts.version,
-        onVisualized: opts.gallery
-          ? (who: string, name: string, s: Session) =>
-              void opts.gallery?.save(who, name, s.model.text(), s.model.klossar.length)
-          : undefined,
-      };
-      const messages = (Array.isArray(body) ? body : [body]) as RpcMessage[];
-      const answers = messages
-        .map((m) => {
-          const answer = handleMcp(m, ctx);
-          // the host sees what agents do: who called which tool, for which session, and
-          // whether it was refused (and why)
-          const line = toolCallLine(m, answer, email);
-          if (line) log(line);
-          return answer;
-        })
-        .filter((a) => a !== null);
-      if (!answers.length) return new Response(null, { status: 202 });
-      return Response.json(Array.isArray(body) ? answers : answers[0]);
-    }),
+    "/mcp": mcpEndpoint,
+    "/mcp/": mcpEndpoint,
     "/.well-known/oauth-protected-resource": mcpOnly(resourceMetadata, true),
     "/.well-known/oauth-protected-resource/mcp": mcpOnly(resourceMetadata, true),
+    "/.well-known/oauth-protected-resource/mcp/": mcpOnly(resourceMetadata, true),
     "/.well-known/oauth-authorization-server": mcpOnly((req) => {
       const b = baseUrl(req);
       return Response.json({

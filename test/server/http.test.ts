@@ -332,8 +332,10 @@ describe("MCP endpoint", () => {
     const unknown = await (await req("/no-such-thing")).text();
     for (const path of [
       "/mcp",
+      "/mcp/",
       "/.well-known/oauth-protected-resource",
       "/.well-known/oauth-protected-resource/mcp",
+      "/.well-known/oauth-protected-resource/mcp/",
       "/.well-known/oauth-authorization-server",
       "/oauth/register",
       "/oauth/authorize",
@@ -368,6 +370,26 @@ describe("MCP endpoint", () => {
       JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
     );
     expect(note.status).toBe(202);
+  });
+
+  test("the address works with a trailing slash too, and its OAuth metadata names it so", async () => {
+    serve({ mcp: true });
+    const init = await post("/mcp/", rpc("initialize", { protocolVersion: "2025-06-18" }));
+    expect(init.status).toBe(200);
+    serve({ password: "letmein", mcp: true });
+    const denied = await post("/mcp/", rpc("ping"));
+    expect(denied.status).toBe(401);
+    expect(denied.headers.get("www-authenticate") ?? "").toContain(
+      `resource_metadata="${base}/.well-known/oauth-protected-resource/mcp/"`,
+    );
+    const slash = (await (await req("/.well-known/oauth-protected-resource/mcp/")).json()) as {
+      resource: string;
+    };
+    expect(slash.resource).toBe(`${base}/mcp/`);
+    const plain = (await (await req("/.well-known/oauth-protected-resource/mcp")).json()) as {
+      resource: string;
+    };
+    expect(plain.resource).toBe(`${base}/mcp`);
   });
 
   test("with login on: 401 pointing at the resource metadata, then the whole OAuth flow", async () => {
