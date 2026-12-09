@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
 ### Added
 
 - **Drop again** in the 3D view (or press R): the floor clears and every kloss drops once
@@ -230,7 +232,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial release, scaffolded from bun-templ: claims the `kloss` name on npm
   (`@mklab-se/kloss`), GitHub Releases and Homebrew. Building with bricks comes next.
 
-[Unreleased]: https://github.com/mklab-se/kloss/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/mklab-se/kloss/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/mklab-se/kloss/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/mklab-se/kloss/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/mklab-se/kloss/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/mklab-se/kloss/compare/v0.2.1...v0.3.0

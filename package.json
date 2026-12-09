@@ -1,6 +1,6 @@
 {
   "name": "@mklab-se/kloss",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Build models from virtual bricks, by hand or through MCP",
   "keywords": [
     "bricks",
